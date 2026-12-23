@@ -5,8 +5,9 @@ import { mkdirSync, readFileSync, writeFileSync, renameSync } from "node:fs";
 import { resolve } from "node:path";
 
 const salt = "sparkle-hub:local-default:v1";
-const expected = process.env.HUB_ADMIN_PASSWORD
-  ? scryptSync(process.env.HUB_ADMIN_PASSWORD, salt, 64)
+export const passwordDigest = (password) => scryptSync(password, salt, 64);
+const defaultDigest = process.env.HUB_ADMIN_PASSWORD
+  ? passwordDigest(process.env.HUB_ADMIN_PASSWORD)
   : Buffer.from(
       "992c3bf6e178b8c972a5d80ea7866242172c375f8fcc26493f43f655da9015fdd343fe2cc2739cc8b6094c3c01063da0d0e9aa033c11f470d91e6feb4aca1064",
       "hex",
@@ -15,9 +16,11 @@ const derive = promisify(scrypt);
 const lifetime = 8 * 3600;
 export function createApi({
   live = false,
+  adminDigest,
   hub,
   folder = resolve(".hub"),
 } = {}) {
+  const expected = adminDigest ?? defaultDigest;
   const file = resolve(folder, "state.json");
   const cookieName = live ? "sparkle_publish" : "hub_session";
   const testing = process.env.HUB_TEST_MODE === "1";
@@ -103,6 +106,7 @@ export function createApi({
     }
     if (
       live &&
+      !adminDigest &&
       !process.env.HUB_ADMIN_PASSWORD &&
       (!["127.0.0.1", "::1", "::ffff:127.0.0.1"].includes(
         req.socket.remoteAddress,

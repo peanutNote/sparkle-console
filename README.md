@@ -2,7 +2,20 @@
 
 在桌面浏览器里管理多个 macOS 应用。开发 Mac 上的 Agent 接收 `.app` 和更新说明，或从工程构建。远程 Mac 负责检查证书、公证、签署更新包并托管 Appcast。上传完成后需确认才会发布。
 
-## 启动与停止
+## 远程 Mac 一键部署
+
+在远程 Mac 的项目根目录，以持有证书的普通用户执行。首次安装前先准备固定 HTTPS 根地址、反向代理和 Apple 签名环境。详细步骤见 [远程部署、开机自启、更新与回退](docs/deployment.md)。
+
+```sh
+./deploy.sh           # 首次部署，默认开机启动
+./deploy.sh status    # 查看状态
+```
+
+后续在 Git 仓库执行 `./deploy.sh update` 拉取 main 并部署。手动回退使用 `./deploy.sh rollback`。托管数据存放在 `~/Library/Application Support/SparkleHub/.hub`，与源代码分离。
+
+系统级启动可以在用户登录前提供网页和下载，登录钥匙串不一定可用。若需要登录会话中的签名授权，首次部署改用 `./deploy.sh install --agent`，登录桌面后自动启动。
+
+## 手动启动与停止
 
 使用 macOS、Node.js 24.2+、npm、Xcode 命令行工具、Python 3 和已解锁的登录钥匙串。以拥有证书的普通用户在仓库根目录执行。不要以 root 运行。
 
@@ -30,7 +43,7 @@ npm start
 - `/admin` 是管理入口，需要登录。管理页顶栏可以返回下载平台。演示站只展示内置示例，不提供实际安装包。
 - 对外开放下载平台时，需允许访问 `/`、`/downloads`、`/assets/`、`/api/downloads`、`/api/downloads/stable` 和 `/feeds/`。首页还会检查 `/api/session`，访客应收到 401。反向代理请保留这些路径，禁止缓存登录状态、页面和版本列表。公开版本的更新说明请勿包含敏感信息。
 
-## 远程 Mac 一次性配置
+## 手动运行时的远程 Mac 配置
 
 1. 在运行服务的账户导入 **Developer ID Application** 及配套私钥，用 `security find-identity -v -p codesigning` 检查。保持钥匙串可解锁，首次使用可能需要在 Mac 上批准访问。确保可以访问 Apple 的证书状态、时间戳和公证服务。
 2. 运行 `xcrun notarytool store-credentials sparkle-hub` 按提示保存公证凭据。用 `xcrun notarytool history --keychain-profile sparkle-hub` 验证。可以通过 `HUB_NOTARY_PROFILE` 改默认名称，也可在每个应用中指定不同名称。平台只存名称。

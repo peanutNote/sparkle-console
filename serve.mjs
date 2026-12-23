@@ -16,7 +16,7 @@ export function start(options = {}) {
     origin !== "http://127.0.0.1:" + port &&
     (!origin.startsWith("https://") ||
       new URL(origin).origin !== origin ||
-      !process.env.HUB_ADMIN_PASSWORD)
+      (!options.adminDigest && !process.env.HUB_ADMIN_PASSWORD))
   )
     throw Error(
       "远程发布请配置 HTTPS 根地址 HUB_PUBLIC_URL 和 HUB_ADMIN_PASSWORD",
@@ -24,6 +24,7 @@ export function start(options = {}) {
   if (!existsSync("dist/index.html")) throw Error("请先运行 npm run build");
   const api = createApi({
     live: true,
+    adminDigest: options.adminDigest,
     hub: createHub({ ...options, origin }),
   });
   const types = {
