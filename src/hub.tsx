@@ -102,7 +102,7 @@ export default function Hub({
   workspace: Workspace;
   logout: () => void;
 }) {
-  const { live, counts } = workspace;
+  const { live, counts, local } = workspace;
   const [db, save] = useState<State>(workspace.state ?? initial);
   const [revision, revise] = useState(workspace.revision);
   const saving = useRef(false);
@@ -676,8 +676,8 @@ export default function Hub({
                       type="url"
                       required
                       pattern={
-                        live
-                          ? "(https://[^?#]+|http://127[.]0[.]0[.]1:5174/feeds)"
+                        live && local
+                          ? `(https://[^?#]+|${local.replaceAll(".", "[.]")})`
                           : "https://[^?#]+"
                       }
                       defaultValue={host}
@@ -685,7 +685,7 @@ export default function Hub({
                   </Label>
                   <p>
                     {live
-                      ? "默认地址仅供本机访问。外部客户端使用 HTTPS 域名时，请把对应路径反向代理到本机 /feeds/。更改地址不会修改已有客户端的 SUFeedURL。"
+                      ? `默认地址为 ${local}。使用 HTTPS 域名时，请将对应路径反向代理到 /feeds/。更改地址不会修改已有客户端的 SUFeedURL。`
                       : "本地演示模式。地址仅用于预览，不会部署文件或修改客户端配置。所有下载统计和趋势均为模拟数据。"}
                   </p>
                   <Button>保存设置</Button>

@@ -31,6 +31,10 @@ export function createApi({
   if (!testing) {
     try {
       record = JSON.parse(readFileSync(file, "utf8"));
+      // 历史 HTTP 地址由服务自动生成，切换网络后随启动时的网卡更新。
+      if (live && record.state?.host?.startsWith("http://")) {
+        record.state.host = local;
+      }
     } catch (error) {
       if (error.code !== "ENOENT") throw error;
     }
@@ -142,7 +146,9 @@ export function createApi({
     if (req.method === "GET" && path === "/api/workspace")
       return send(
         200,
-        live ? { ...record, live: true, counts: record.counts ?? {} } : record,
+        live
+          ? { ...record, live: true, local, counts: record.counts ?? {} }
+          : record,
       );
     if (
       req.method !== "POST" ||

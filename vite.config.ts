@@ -4,6 +4,7 @@ import react from "@vitejs/plugin-react";
 import tailwind from "@tailwindcss/vite";
 import { createApi } from "./server.mjs";
 
+const host = process.env.HUB_TEST_MODE === "1" ? "127.0.0.1" : "0.0.0.0";
 const session: Plugin = {
   name: "sparkle-session",
   configureServer(server) {
@@ -17,7 +18,7 @@ export default defineConfig({
   resolve: { alias: { "@": fileURLToPath(new URL("./src", import.meta.url)) } },
   plugins: [session, react(), tailwind()],
   server: {
-    host: "127.0.0.1",
+    host,
     fs: {
       deny: [
         ".env",
@@ -30,5 +31,5 @@ export default defineConfig({
       ],
     },
   },
-  preview: { host: "127.0.0.1" },
+  preview: { host },
 });

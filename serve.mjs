@@ -2,11 +2,24 @@ import { createServer } from "node:http";
 import { readFileSync, existsSync } from "node:fs";
 import { extname } from "node:path";
 import { createApi } from "./server.mjs";
-const port = process.env.HUB_TEST_MODE === "1" ? 5195 : 5174;
+import { networkInterfaces } from "node:os";
+
+const testing = process.env.HUB_TEST_MODE === "1";
+const port = testing ? 5195 : 5174;
+const host = testing ? "127.0.0.1" : "0.0.0.0";
+// 监听地址不能直接写入更新源，优先选择物理网卡的私网 IPv4。
+const addresses = Object.entries(networkInterfaces())
+  .filter(([name]) => !/^(utun|tun|tap|bridge|docker|veth)/.test(name))
+  .flatMap(([, entries]) => entries ?? [])
+  .filter((entry) => entry.family === "IPv4" && !entry.internal);
+const lan = addresses.find(({ address }) =>
+  /^(10\.|192\.168\.|172\.(1[6-9]|2[0-9]|3[01])\.)/.test(address),
+)?.address;
+const origin = `http://${(!testing && lan) || "127.0.0.1"}:${port}`;
 if (!existsSync("dist/index.html")) throw Error("请先运行 npm run build");
 const api = createApi({
   live: true,
-  local: "http://127.0.0.1:" + port + "/feeds",
+  local: origin + "/feeds",
 });
 const types = {
   ".html": "text/html; charset=utf-8",
@@ -52,8 +65,6 @@ server.on("error", (e) => {
   );
   process.exitCode = 1;
 });
-server.listen(port, "127.0.0.1", () =>
-  console.log(
-    "Sparkle Hub 发布服务 http://127.0.0.1:" + port + "  按 Ctrl+C 停止",
-  ),
+server.listen(port, host, () =>
+  console.log(`Sparkle Hub 发布服务 ${origin}  按 Ctrl+C 停止`),
 );

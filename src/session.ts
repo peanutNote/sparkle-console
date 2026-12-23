@@ -35,6 +35,7 @@ export async function request(path: string, body?: unknown) {
 }
 export type Workspace = {
   live?: boolean;
+  local?: string;
   counts?: import("./data").Counts;
   state: State | null;
   revision: number;
