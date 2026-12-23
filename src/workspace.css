@@ -57,6 +57,7 @@ nav > div:nth-child(5) {
   padding-top: 4px;
 }
 nav button[data-slot],
+aside .guide-trigger[data-slot],
 aside a,
 .profile[data-slot] {
   gap: 12px;
@@ -75,15 +76,21 @@ nav button.active[data-slot] {
   font-weight: 700;
 }
 nav button[data-slot] svg,
+aside .guide-trigger svg,
 aside a svg,
 header button[data-slot] svg {
   width: 18px;
   height: 18px;
   stroke-width: 1.8;
 }
+aside .guide-trigger[data-slot],
 aside a {
+  flex: none;
+  white-space: nowrap;
   font-size: 13px;
+  font-weight: 400;
 }
+aside .guide-trigger:hover,
 aside a:hover {
   background: var(--soft);
   color: var(--action);
@@ -335,6 +342,10 @@ td:last-child {
   }
   .spark {
     width: 24%;
+  }
+  aside a {
+    gap: 8px;
+    padding-right: 6px;
   }
   .brand {
     padding: 0;

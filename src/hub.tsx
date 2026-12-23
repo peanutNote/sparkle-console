@@ -1,3 +1,4 @@
+import { ReleaseGuide } from "./release-guide";
 import { copyText } from "./clipboard";
 import {
   ConfigForm,
@@ -445,6 +446,7 @@ export default function Hub({
               );
             })}
           </nav>
+          <ReleaseGuide live={!!live} />
           <a
             href="https://sparkle-project.org/documentation/"
             target="_blank"

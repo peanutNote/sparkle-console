@@ -246,3 +246,34 @@ test("安全上下文使用剪贴板接口，权限被拒时允许手动复制�
   await page.keyboard.press("Escape");
   await expect(trigger).toBeFocused();
 });
+
+test("侧栏使用说明支持键盘切换章节并返回原页面", async ({ page }) => {
+  await page.setViewportSize({ width: 1024, height: 720 });
+  await login(page);
+  const trigger = page.getByRole("button", { name: "使用说明" });
+  await expect(page.locator("aside .guide-trigger + a")).toHaveText(
+    "Sparkle 文档",
+  );
+  await trigger.click();
+  const dialog = page.getByRole("dialog", { name: "使用说明" });
+  const panel = dialog.getByRole("tabpanel");
+  await expect(panel).toContainText("SUPublicEDKey");
+  await dialog.getByRole("tab", { name: "接入应用" }).focus();
+  await page.keyboard.press("ArrowRight");
+  await expect(panel).toContainText("设备授权");
+  await expect(panel).toContainText("确认发布");
+  await page.screenshot({
+    path: "/private/tmp/sparkle-release-guide.png",
+    animations: "disabled",
+  });
+  await dialog.getByRole("tab", { name: "后续更新" }).click();
+  await expect(panel).toContainText("CFBundleVersion");
+  await dialog.getByRole("tab", { name: "常见问题" }).click();
+  await expect(panel).toContainText("撤回版本");
+  expect(
+    await panel.evaluate((el) => el.scrollWidth <= el.clientWidth),
+  ).toBeTruthy();
+  await page.keyboard.press("Escape");
+  await expect(trigger).toBeFocused();
+  await expect(page.locator("h1")).toHaveText("工作台总览");
+});
