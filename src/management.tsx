@@ -1,6 +1,7 @@
 import { useEffect, useState } from "react";
 import { Download, ShieldCheck, RefreshCw, Trash2 } from "lucide-react";
 import { Button } from "./components/ui/button";
+import { Switch } from "./components/ui/switch";
 import { Input } from "./components/ui/input";
 import { Label } from "./components/ui/label";
 import { Card } from "./components/ui/card";
@@ -89,6 +90,7 @@ export function ConfigForm({
     [error, fail] = useState(""),
     [loading, load] = useState(true),
     [hash, pick] = useState("");
+  const [notarize, setNotarize] = useState(a?.notarize === true);
   const [signing, sign] = useState(
       a?.signing === "client" ? "客户端签名" : "服务端签名",
     ),
@@ -161,6 +163,7 @@ export function ConfigForm({
               : {}),
             uid: a?.uid,
             hash,
+            notarize,
             signing: signing === "客户端签名" ? "client" : "server",
             channel: channel === "稳定版" ? "stable" : "beta",
             mode,
@@ -308,15 +311,10 @@ export function ConfigForm({
         ))}
       <details open={!create}>
         <summary className="cursor-pointer">
-          发布默认值 · {signing} · {channel} · {mode}
+          发布默认值 · {signing} · {notarize ? "开启公证" : "关闭公证"} ·{" "}
+          {channel} · {mode}
         </summary>
         <div className="grid gap-3 mt-3">
-          <Field
-            label="公证凭据名称"
-            name="profile"
-            value={a?.profile || ws.profile}
-            required
-          />
           <Choice
             label="签名方式"
             value={signing}
@@ -328,6 +326,28 @@ export function ConfigForm({
               ? "仅接受已用绑定证书签名的应用，平台不会重签。"
               : "普通应用由平台补签，已有有效绑定签名会保留。含扩展、插件、描述文件或独立权限的应用需先签名。"}
           </small>
+          <div className="flex items-center justify-between">
+            <Label htmlFor="apple-notarize">Apple 公证</Label>
+            <Switch
+              id="apple-notarize"
+              checked={notarize}
+              onCheckedChange={setNotarize}
+              aria-describedby="notary-help"
+            />
+          </div>
+          <small id="notary-help">
+            {notarize
+              ? "复用有效票据，或提交 Apple 公证并装订。发布前执行 Gatekeeper 检查。"
+              : "保留代码签名和更新包签名。未公证的应用首次打开时可能被 macOS 拦截。"}
+          </small>
+          {notarize && (
+            <Field
+              label="公证凭据名称"
+              name="profile"
+              value={a?.profile || ws.profile}
+              required
+            />
+          )}
           <div className="grid grid-cols-2 gap-3">
             <Choice
               label="渠道"
@@ -590,6 +610,17 @@ export function Operations({
             </p>
             <p className="whitespace-pre-wrap">{j.notes}</p>
             <p className="whitespace-pre-line">{j.events.join("\n")}</p>
+            <p>
+              Apple 公证 ·{" "}
+              {j.notaryStatus ??
+                (j.ticketReused
+                  ? "已复用票据"
+                  : j.notaryId && j.proof
+                    ? "已公证并装订"
+                    : j.proof
+                      ? "历史记录未标注"
+                      : "暂无结果")}
+            </p>
             {j.notaryId && <p>公证 ID　{j.notaryId}</p>}
             {j.proof && (
               <p>
@@ -676,10 +707,11 @@ export function Operations({
           Sparkle 工具　
           {ws.tools ? "已找到" : "缺失，请运行 npm run setup:sparkle"}
         </p>
-        <p>默认公证凭据　{ws.profile} · 存储目录　.hub/artifacts</p>
+        <p>存储目录　.hub/artifacts</p>
         {apps.map((a) => (
           <div key={a.id} className="entry">
-            {a.name} · {a.cert?.team}　{a.profile}
+            {a.name} · {a.cert?.team}　
+            {a.notarize ? "公证凭据 · " + a.profile : "公证已关闭"}
             <span>
               {risk(a) ||
                 "证书有效至 " + new Date(a.cert!.expires).toLocaleDateString()}

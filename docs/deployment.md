@@ -1,16 +1,23 @@
 # 在远程 Mac 部署和更新 Sparkle Hub
 
-以下命令都在**远程发布 Mac** 上执行。使用持有 Developer ID 证书和公证凭据的普通用户。默认安装系统级 LaunchDaemon，Mac 启动后运行，服务进程使用该普通用户的身份。不要执行 `sudo ./deploy.sh`，脚本只在安装和控制系统任务时请求 sudo。
+以下命令都在**远程发布 Mac** 上执行。使用持有 Developer ID 证书的普通用户。默认安装系统级 LaunchDaemon，Mac 启动后运行，服务进程使用该普通用户的身份。不要执行 `sudo ./deploy.sh`，脚本只在安装和控制系统任务时请求 sudo。
 
 ## 1. 首次准备
 
-- 准备 macOS、Git、已完成首次启动配置的 Xcode 和系统 Python 3。运行 `xcrun --find notarytool`、`xcrun --find stapler` 确认能找到工具。
+- 准备 macOS、Git、已完成首次启动配置的 Xcode 和系统 Python 3。运行 `xcrun --find lipo` 检查架构检测工具。
 - 使用 Node.js 24.2 或更高版本及 npm。首次安装时，如果版本不足且已有 Homebrew，脚本会尝试安装 `node@24`。没有 Homebrew 时请先安装 Node.js。推荐固定的 Homebrew 路径，避免使用依赖交互式 shell 初始化的版本管理器。
-- 选定发布账户。将 Developer ID Application 证书和配套私钥导入该用户的钥匙串，配置 Apple 公证凭据。下面的名称是默认值。使用其他名称时，首次部署前执行 `export HUB_NOTARY_PROFILE=你的凭据名`。
+- 选定发布账户。将 Developer ID Application 证书和配套私钥导入该用户的钥匙串。
 - 确定固定的服务根地址，确保发布机、开发机和客户端都能访问。可信内网可直连私有 IPv4 的 HTTP 地址。公网需要 HTTPS，域名、TLS 证书和反向代理由管理员准备。
 
 ```sh
 security find-identity -v -p codesigning
+```
+
+**可选的 Apple 公证**。新应用和升级前已存在的应用默认关闭，无需配置公证凭据。若要开启，在发布机上以服务账户执行以下命令，然后进入「应用管理 → 发布配置」打开 Apple 公证并填写对应凭据名称。首次部署前可用 `HUB_NOTARY_PROFILE` 设置默认名称，仅设置名称不会打开公证。
+
+```sh
+xcrun --find notarytool
+xcrun --find stapler
 xcrun notarytool store-credentials sparkle-hub
 xcrun notarytool history --keychain-profile sparkle-hub
 ```
@@ -115,10 +122,12 @@ curl -fsS http://192.168.1.154:5174/api/downloads
 
 1. 访问 `/downloads`，新站应显示空列表。访问 `/admin`，用 admin 和首次设置的密码登录。
 2. 打开「添加应用」，确认能列出预期的 Developer ID 身份，平台设置中 Sparkle 工具应显示已找到。首次签名、公证及读取钥匙串时可能需要在 Mac 上批准。
-3. 用测试应用执行一次上传，检查签名、公证和验签能否到达「待发布」。不需要对外发布即可完成这项检查。
+3. 用测试应用执行一次上传，检查签名和验签能否到达「待发布」，确认任务中的公证状态符合应用设置。不需要对外发布即可完成这项检查。
 4. 在维护窗口重启远程 Mac，磁盘解锁后先检查外部下载网址，再复查后台的签名能力。只有两项都通过才算完成目标机验收。
 
 ## 4. 后续更新
+
+本次更新不需要迁移应用数据。之前因缺少公证凭据而失败的上传可以在更新后重新提交，失败任务不会自动重试。
 
 确认没有设备正在上传、签名或公证，选择低流量时段。先备份重要数据并暂停新发布。Git 部署只需执行以下命令。
 

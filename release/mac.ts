@@ -380,7 +380,6 @@ async function notarize(
   profile: string,
   stage: (s: string, detail?: object) => void,
 ) {
-  stage("公证中");
   const input = join(dir, "notary.zip");
   await pack(path, input);
   const result = JSON.parse(
@@ -430,16 +429,28 @@ export async function prepareDistribution(
     await ops.signApp(path, hash);
     await ops.checkCode(path, hash);
   }
+  if (!app.notarize) {
+    stage("打包中", { signatureReused: preserved, notaryStatus: "已跳过" });
+    return;
+  }
   const stapled =
     preserved &&
     (await ops.run("/usr/bin/xcrun", ["stapler", "validate", path]).then(
       () => true,
       () => false,
     ));
-  if (!stapled) await ops.notarize(dir, path, app.profile, stage);
+  if (!stapled) {
+    stage("公证中", { notaryStatus: "处理中" });
+    await ops.notarize(dir, path, app.profile, stage);
+  }
+  stage("验签中", {
+    signatureReused: preserved,
+    ticketReused: stapled,
+    notaryStatus: stapled ? "已复用票据" : "已公证并装订",
+  });
   await ops.checkCode(path, hash);
   await ops.run("/usr/sbin/spctl", ["--assess", "--type", "execute", path]);
-  stage("打包中", { signatureReused: preserved, ticketReused: stapled });
+  stage("打包中");
 }
 
 export async function processApp(

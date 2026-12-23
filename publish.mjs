@@ -42,7 +42,12 @@ export function createHub({ origin, folder = resolve(".hub"), mac = native }) {
     sql(s)
       .all(...args)
       .map((r) => JSON.parse(r.doc));
-  const apps = () => docs("SELECT doc FROM apps ORDER BY rowid DESC");
+  // 旧应用仅有凭据名称，不据此推断已启用公证。
+  const apps = () =>
+    docs("SELECT doc FROM apps ORDER BY rowid DESC").map((app) => ({
+      ...app,
+      notarize: app.notarize === true,
+    }));
   const jobs = (uid) =>
     uid
       ? docs("SELECT doc FROM jobs WHERE uid=? ORDER BY rowid DESC", uid)
@@ -172,24 +177,34 @@ export function createHub({ origin, folder = resolve(".hub"), mac = native }) {
   for (const j of jobs())
     if (!["等待上传", ready, "失败", "已发布", "已撤回"].includes(j.status)) {
       j.status = "失败";
+      if (j.notaryStatus === "处理中") j.notaryStatus = "已中断";
       j.error = "服务重启，请重新上传";
       put(j);
     }
   void audit();
   setInterval(audit, day).unref();
-  function options(b) {
+  function options(b, previous) {
     check(
       ["server", "client"].includes(b.signing) &&
         ["stable", "beta"].includes(b.channel) &&
         modes.includes(b.mode),
       "请选择签名方式、渠道和策略",
     );
-    check(
-      /^[\p{L}\d_. ][\p{L}\d_. -]{0,79}$/u.test(b.profile || ""),
-      "请输入有效的公证凭据名称",
-    );
+    const notarize =
+      b.notarize === undefined ? (previous?.notarize ?? false) : b.notarize;
+    check(typeof notarize === "boolean", "公证设置无效");
+    const name = notarize ? b.profile : (previous?.profile ?? profile);
+    if (notarize) {
+      check(
+        typeof name === "string" &&
+          /^[\p{L}\d_. ][\p{L}\d_. -]{0,79}$/u.test(name) &&
+          name.trim(),
+        "请输入有效的公证凭据名称",
+      );
+    }
     return {
-      profile: b.profile,
+      notarize,
+      profile: name,
       signing: b.signing,
       channel: b.channel,
       mode: b.mode,
@@ -299,7 +314,7 @@ export function createHub({ origin, folder = resolve(".hub"), mac = native }) {
       });
     if (path === "configure")
       return locked(a, async () => {
-        const o = options(b);
+        const o = options(b, a);
         const cert = await mac.certificate(b.hash, dir(a), true);
         Object.assign(a, o, { cert, warning: undefined });
         save(a);
@@ -359,6 +374,11 @@ export function createHub({ origin, folder = resolve(".hub"), mac = native }) {
         a.cert.hash === j.hash && a.signing === j.signing,
         "签名配置已变更，请重新上传",
       );
+      // 旧版待发布任务必经公证，可沿用；开启公证后不得发布跳过公证的包。
+      check(
+        !a.notarize || j.notarize !== false,
+        "已开启 Apple 公证，请重新上传",
+      );
       increasing(a, j);
       const file = join(dir(a, j), "release.zip");
       const proof = mac.proof(file, a.key, j.proof.sig);
@@ -371,6 +391,7 @@ export function createHub({ origin, folder = resolve(".hub"), mac = native }) {
       j.release = {
         ...j.meta,
         ...j.proof,
+        notaryStatus: j.notaryStatus,
         id: a.id,
         notes: j.notes,
         mode: j.mode,
@@ -413,6 +434,7 @@ export function createHub({ origin, folder = resolve(".hub"), mac = native }) {
       put(j);
     };
     const fail = (e) => {
+      if (j.notaryStatus === "处理中") j.notaryStatus = "公证或装订失败";
       stage("失败", { error: e.message });
       busy.delete(a.uid);
     };
@@ -428,7 +450,11 @@ export function createHub({ origin, folder = resolve(".hub"), mac = native }) {
       queue = queue.then(async () => {
         try {
           authorized(a, token);
-          stage("校验中", { hash: a.cert.hash, signing: a.signing });
+          stage("校验中", {
+            hash: a.cert.hash,
+            signing: a.signing,
+            notarize: a.notarize,
+          });
           const { path, meta } = await mac.inspect(folder, a, max);
           j.meta = meta;
           increasing(a, j);

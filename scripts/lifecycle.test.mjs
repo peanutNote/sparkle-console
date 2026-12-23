@@ -60,6 +60,11 @@ test("证书失效阻止创建、上传准备及最终发布，删除中断可�
   assert.equal(hub.snapshot().state.apps.length, 0);
   valid = true;
   const { uid } = await hub.admin("create", config);
+  assert.equal(hub.snapshot().state.apps[0].notarize, false);
+  await assert.rejects(
+    hub.admin("configure", { ...config, uid, notarize: true, profile: "" }),
+    /公证凭据/,
+  );
   const other = await hub.admin("create", {
     ...config,
     name: "Two",
@@ -87,6 +92,20 @@ test("证书失效阻止创建、上传准备及最终发布，删除中断可�
   await agent("upload/" + id, {}, token);
   await new Promise((r) => setImmediate(r));
   assert.equal(hub.snapshot().jobs[0].status, "待发布");
+  assert.equal((await agent("info", {}, token)).app.notarize, false);
+  await hub.admin("configure", { ...config, uid, notarize: true });
+  assert.equal((await agent("info", {}, token)).app.notarize, true);
+  await assert.rejects(
+    agent("publish", { job: id, confirm: true }, token),
+    /已开启 Apple 公证/,
+  );
+  await hub.admin("configure", {
+    ...config,
+    uid,
+    notarize: false,
+    profile: "",
+  });
+  assert.equal((await agent("info", {}, token)).app.profile, "default");
   valid = false;
   await assert.rejects(
     agent("publish", { job: id, confirm: true }, token),
@@ -291,7 +310,12 @@ test("内网 Skill 包含独立可运行的地址校验及原始更新源", () =
 import { prepareDistribution } from "../release/mac.ts";
 
 test("发布机只补缺失的签名和公证，拒绝替换不匹配的发行签名", async () => {
-  async function processBuild(kind, ticket, signing = "server") {
+  async function processBuild(
+    kind,
+    ticket,
+    signing = "server",
+    notarize = true,
+  ) {
     const calls = [];
     let valid = kind === "bound";
     const ops = {
@@ -312,6 +336,7 @@ test("发布机只补缺失的签名和公证，拒绝替换不匹配的发行�
       async run(command, args) {
         if (command === "/usr/sbin/spctl") calls.push("assess");
         else {
+          assert.ok(notarize);
           assert.deepEqual(args, ["stapler", "validate", "App.app"]);
           if (!ticket) throw Error("无票据");
         }
@@ -320,12 +345,23 @@ test("发布机只补缺失的签名和公证，拒绝替换不匹配的发行�
     await prepareDistribution(
       ".",
       "App.app",
-      { cert: { hash: "bound" }, signing },
-      () => {},
+      { cert: { hash: "bound" }, signing, notarize },
+      (phase, detail) => {
+        if (phase === "打包中" && !notarize)
+          assert.equal(detail.notaryStatus, "已跳过");
+      },
       ops,
     );
     return calls;
   }
+  assert.deepEqual(await processBuild("build", false, "server", false), [
+    "sign",
+  ]);
+  assert.deepEqual(await processBuild("bound", true, "client", false), []);
+  await assert.rejects(
+    processBuild("other", false, "server", false),
+    /无法验证绑定/,
+  );
   assert.deepEqual(await processBuild("build", false), [
     "sign",
     "notary",
@@ -336,4 +372,39 @@ test("发布机只补缺失的签名和公证，拒绝替换不匹配的发行�
   assert.deepEqual(await processBuild("bound", true, "client"), ["assess"]);
   await assert.rejects(processBuild("other", true), /无法验证绑定/);
   await assert.rejects(processBuild("build", false, "client"), /无法验证绑定/);
+});
+
+import { DatabaseSync } from "node:sqlite";
+
+test("旧应用已有公证凭据名也默认关闭，无需改写原记录", () => {
+  const folder = mkdtempSync(join(tmpdir(), "hub-old-profile-"));
+  const hub = createHub({
+    folder,
+    origin: "http://127.0.0.1:5195",
+    mac: { tools: true },
+  });
+  const db = new DatabaseSync(join(folder, "hub.sqlite"));
+  const old = {
+    uid: "legacy",
+    id: "org.test.legacy",
+    profile: "old-team",
+    signing: "server",
+    icon: 0,
+  };
+  try {
+    db.prepare("INSERT INTO apps VALUES(?,?,?)").run(
+      old.uid,
+      old.id,
+      JSON.stringify(old),
+    );
+    const [app] = hub.snapshot().state.apps;
+    assert.equal(app.notarize, false);
+    assert.equal(app.profile, old.profile);
+    assert.equal(
+      db.prepare("SELECT doc FROM apps").get().doc,
+      JSON.stringify(old),
+    );
+  } finally {
+    db.close();
+  }
 });

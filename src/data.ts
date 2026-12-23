@@ -11,6 +11,7 @@ export type AppInfo = {
   key?: string;
   keySource?: "generate" | "pem";
   profile?: string;
+  notarize?: boolean;
   feed?: string;
   channel?: string;
   mode?: string;
@@ -36,6 +37,7 @@ export type Release = {
   sig: string;
   min: string;
   off?: boolean;
+  notaryStatus?: string;
   arch?: string;
 };
 export type State = {

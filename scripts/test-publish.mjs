@@ -50,6 +50,7 @@ const mac = {
     };
   },
   processApp(dir, path, a, stage) {
+    stage("打包中", { notaryStatus: a.notarize ? "已公证并装订" : "已跳过" });
     stage("验签中");
     const file = join(dir, "release.zip");
     copyFileSync(path, file);

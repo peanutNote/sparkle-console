@@ -62,10 +62,8 @@ function point(path, target) {
 function check() {
   if (process.platform !== "darwin" || user.uid === 0)
     fail("必须在 macOS 以普通用户部署");
-  for (const name of ["notarytool", "stapler", "lipo"]) {
-    if (!probe("/usr/bin/xcrun", ["--find", name]))
-      fail("找不到 " + name + "，请安装并选择完整的 Xcode。");
-  }
+  if (!probe("/usr/bin/xcrun", ["--find", "lipo"]))
+    fail("找不到 lipo，请安装并选择完整的 Xcode。");
   if (!probe("/usr/bin/python3", ["-I", "-c", "import zipfile"]))
     fail("缺少系统 Python 3，请安装 Xcode 命令行工具。");
   console.log(

@@ -986,6 +986,11 @@ export default function Hub({
                   <br />
                   {stamp(selected.date)} · {selected.off ? "已撤回" : "已发布"}
                 </p>
+                {live && (
+                  <p>
+                    Apple 公证 · {selected.notaryStatus ?? "历史记录未标注"}
+                  </p>
+                )}
                 <p className="whitespace-pre-wrap">{selected.notes}</p>
                 <p>{selected.url}</p>
                 <div className="head">

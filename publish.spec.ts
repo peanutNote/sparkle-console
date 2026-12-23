@@ -27,6 +27,14 @@ test("空工作区发布、读取更新源、计数与撤回", async ({ page, re
   await click("添加应用");
   await page.fill("[name=name]", "Example & Tools");
   await page.fill("[name=id]", "org.test.example");
+  await page.getByText(/发布默认值/).click();
+  const toggle = page.getByRole("switch", { name: "Apple 公证" });
+  await expect(toggle).not.toBeChecked();
+  await expect(page.getByLabel("公证凭据名称")).toHaveCount(0);
+  await toggle.click();
+  await expect(page.getByLabel("公证凭据名称")).toHaveValue("sparkle-hub");
+  await toggle.click();
+  await expect(page.getByLabel("公证凭据名称")).toHaveCount(0);
   await click("添加应用");
   await expect(page.getByText("SUPublicEDKey")).toBeVisible();
   const admin = async (path: string, data: object) =>
@@ -87,6 +95,7 @@ test("空工作区发布、读取更新源、计数与撤回", async ({ page, re
   expect((await upload("bad")).error).toContain("验签失败");
   const job = await upload("test archive");
   expect(job.status).toBe("待发布");
+  expect(job.notaryStatus).toBe("已跳过");
   expect((await agent("publish", { job: job.id }, token)).status()).toBe(400);
   expect(
     (await agent("publish", { job: job.id, confirm: true }, token)).ok(),
@@ -126,6 +135,7 @@ test("空工作区发布、读取更新源、计数与撤回", async ({ page, re
   await page.reload();
   await expect(page.locator(".metrics strong").last()).toHaveText("2");
   await page.locator(".recent .releases button").click();
+  await expect(page.getByRole("dialog")).toContainText("Apple 公证 · 已跳过");
   await click("撤回版本");
   await click("确认撤回");
   await expect(page.getByRole("dialog")).toHaveCount(0);

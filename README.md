@@ -1,6 +1,6 @@
 # Sparkle Hub
 
-在桌面浏览器里管理多个 macOS 应用。开发 Mac 上的 Agent 接收 `.app` 和更新说明，或从工程构建。远程 Mac 负责检查证书、公证、签署更新包并托管 Appcast。上传完成后需确认才会发布。
+在桌面浏览器里管理多个 macOS 应用。开发 Mac 上的 Agent 接收 `.app` 和更新说明，或从工程构建。远程 Mac 负责检查证书、按需公证、签署更新包并托管 Appcast。上传完成后需确认才会发布。
 
 ## 远程 Mac 一键部署
 
@@ -45,8 +45,8 @@ npm start
 
 ## 手动运行时的远程 Mac 配置
 
-1. 在运行服务的账户导入 **Developer ID Application** 及配套私钥，用 `security find-identity -v -p codesigning` 检查。保持钥匙串可解锁，首次使用可能需要在 Mac 上批准访问。确保可以访问 Apple 的证书状态、时间戳和公证服务。
-2. 运行 `xcrun notarytool store-credentials sparkle-hub` 按提示保存公证凭据。用 `xcrun notarytool history --keychain-profile sparkle-hub` 验证。可以通过 `HUB_NOTARY_PROFILE` 改默认名称，也可在每个应用中指定不同名称。平台只存名称。
+1. 在运行服务的账户导入 **Developer ID Application** 及配套私钥，用 `security find-identity -v -p codesigning` 检查。保持钥匙串可解锁，首次使用可能需要在 Mac 上批准访问。确保可以访问 Apple 的证书状态、时间戳服务。
+2. **可选**。仅启用 Apple 公证时需要公证工具和凭据。运行 `xcrun notarytool store-credentials sparkle-hub` 按提示保存公证凭据。用 `xcrun notarytool history --keychain-profile sparkle-hub` 验证。可以通过 `HUB_NOTARY_PROFILE` 改默认名称，也可在每个应用中指定不同名称。平台只存名称。
 3. **创建第一个应用之前**，选择开发 Mac 和客户端都能访问的固定根地址。可信内网可用私有 IPv4 地址直连 5174，设置 `HUB_PUBLIC_URL=http://192.168.1.154:5174`。如果使用 HTTPS，请在发布机配置反向代理，将整个站点转到 `127.0.0.1:5174`，保留原始 Host、Origin 和 Authorization，允许至少 512 MiB 请求体，关闭更新源和安装包缓存。建议通过防火墙仅允许代理访问 5174，限制管理端和 Agent 接口的来源，公网只开放所需的下载平台路径。请勿将演示服务暴露到公网。
 4. 在 zsh 中设置环境变量再启动，以下域名需替换。服务不会自动加载 .env 文件。长期运行时给启动服务的同一用户配置这些变量。
 
@@ -90,8 +90,9 @@ node scripts/release.mjs publish TASK_ID --confirm
 ```
 
 - 平台校验上传 ZIP（最多 512 MiB，解压最多 2 GiB）中单个顶层应用的 Bundle ID、更新源、公钥、Sparkle 2 框架、主程序、版本、架构与最低系统。需要点分数字版本，Build 必须高于该应用全部历史 Build，包括 Beta 和撤回版本。当前不支持要求全量 Appcast 签名的客户端。
-- 默认服务端签名时，开发机无需安装 Developer ID Application 证书。普通未签名、临时签名和开发签名应用由发布机签名。已通过绑定证书验签的应用保留签名，已装订且验证通过的公证票据会复用，缺少有效票据则提交公证并装订。其他发行证书或损坏的发行签名会被拒绝。含描述文件、插件、扩展或独立 Entitlements 的应用需预先用绑定证书签名。「客户端签名」模式只接受已用绑定证书签名的应用。所有模式均检查发布机证书、Gatekeeper 和最终 Sparkle 更新包签名。公证失败可根据任务中公证 ID 执行 `xcrun notarytool log 公证ID --keychain-profile sparkle-hub`。
-- 发布机完成公证、装订、Gatekeeper 检查、重新打包、EdDSA 签名及验签后进入「待发布」。在「发布任务」展开记录确认，或通过 Agent 确认。发布前重新验签、核对摘要和证书。Agent 会回读更新源，若回读失败请先核对网站与代理。处理中重启服务会中断任务，需要重新上传。
+- 默认服务端签名时，开发机无需安装 Developer ID Application 证书。普通未签名、临时签名和开发签名应用由发布机签名。已通过绑定证书验签的应用保留签名，开启公证后才检查并复用有效票据，缺少有效票据则提交公证并装订。其他发行证书或损坏的发行签名会被拒绝。含描述文件、插件、扩展或独立 Entitlements 的应用需预先用绑定证书签名。「客户端签名」模式只接受已用绑定证书签名的应用。所有模式均检查发布机证书、代码签名和最终 Sparkle 更新包签名。公证失败可根据任务中公证 ID 执行 `xcrun notarytool log 公证ID --keychain-profile sparkle-hub`。
+- **Apple 公证默认关闭**。已有应用升级后也默认关闭，原凭据名称保留。在「应用管理 → 发布配置」按应用开启。关闭时跳过公证、装订和发布机 Gatekeeper 评估，不改变用户 Mac 的安全策略。未公证应用首次打开时可能被拦截。开启后如有未公证的待发布任务，需要重新上传。在发布任务或版本详情查看实际状态。
+- 发布机完成打包、EdDSA 签名及验签后进入「待发布」。在「发布任务」展开记录确认，或通过 Agent 确认。发布前重新验签、核对摘要和证书。Agent 会回读更新源，若回读失败请先核对网站与代理。处理中重启服务会中断任务，需要重新上传。
 - 可用 `--beta` 或 `--stable` 覆盖渠道。Beta 客户端要明确允许 beta 渠道。用 `--full`、`--phased` 或 `--critical` 选择全量、按 86400 秒阶段间隔或关键更新。客户端根据 Sparkle 配置执行。Git 说明模式用 `--commit=完整哈希` 记录基线。
 - 平台启动及每 24 小时检查身份，临期 30 天和 7 天提示。证书删除、失效、吊销检查失败或私钥不可用时无法完成新发布。在「应用详情 → 发布配置」重新绑定后重新上传。已发布版本仍可下载。
 - 下载统计按 UTC 汇总近 30 天从首字节开始的 GET 请求，含重试。「版本详情 → 撤回版本」从更新源移除该版本并停止其下载，保留记录和文件。已安装客户端不会自动降级。

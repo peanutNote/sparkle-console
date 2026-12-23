@@ -46,6 +46,8 @@ export type Task = {
   proof?: { size: number; sha256: string };
   error?: string;
   notaryId?: string;
+  notaryStatus?: string;
+  ticketReused?: boolean;
   created: number;
 };
 export type Workspace = {
