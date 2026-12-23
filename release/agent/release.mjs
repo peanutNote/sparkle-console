@@ -1,3 +1,4 @@
+import { validateOrigin } from "./origin.mjs";
 import { execFileSync } from "node:child_process";
 import {
   readFileSync,
@@ -21,11 +22,11 @@ const keychain = (verb, input) =>
     [fileURLToPath(new URL("keychain.swift", import.meta.url)), verb, uid],
     { input, encoding: "utf8" },
   ).trim();
-if (
-  !origin.startsWith("https://") &&
-  !/^http:\/\/127\.0\.0\.1:\d+$/.test(origin)
-)
-  throw Error("远程服务必须使用 HTTPS");
+validateOrigin(origin, { loopback: true });
+if (origin.startsWith("http:") && !origin.startsWith("http://127.0.0.1:"))
+  console.warn(
+    "当前 Skill 通过内网 HTTP 连接，设备令牌和上传内容未加密，请仅在可信网络使用。",
+  );
 async function call(action, params = {}, token, archive) {
   const headers = {
     "Content-Type": archive ? "application/zip" : "application/json",

@@ -178,7 +178,7 @@ export function createApi({
       (body.keySource === "pem" || "pem" in body || "passphrase" in body)
     )
       return send(400, {
-        error: "远程导入请使用 HUB_PUBLIC_URL 配置的 HTTPS 地址",
+        error: "导入私钥请在发布机使用回环地址，或使用配置的 HTTPS 地址",
       });
     if (path === "/api/login") {
       attempts = attempts.filter((t) => t > now - 60000);

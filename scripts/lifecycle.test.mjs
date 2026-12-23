@@ -223,3 +223,62 @@ test("导入中断会清理本次资源，可重试，数据库不保存 PEM", a
     false,
   );
 });
+
+import { validateOrigin } from "../release/agent/origin.mjs";
+import { buildSkill } from "../release/skill.ts";
+import { unzipSync, strFromU8 } from "fflate";
+
+test("地址校验允许内网 HTTP 与 HTTPS，拒绝公网 HTTP、非规范地址及路径", () => {
+  for (const host of [
+    "10.0.0.1:5174",
+    "172.16.0.1",
+    "172.31.255.254",
+    "192.168.1.154:5174",
+  ]) {
+    const url = "http://" + host;
+    assert.equal(validateOrigin(url), url);
+  }
+  assert.equal(
+    validateOrigin("https://updates.example.com"),
+    "https://updates.example.com",
+  );
+  assert.equal(
+    validateOrigin("http://127.0.0.1:5195", { loopback: true }),
+    "http://127.0.0.1:5195",
+  );
+  for (const host of [
+    "172.15.0.1",
+    "172.32.0.1",
+    "192.169.1.1",
+    "192.168.1.154:0",
+    "192.168.1.154.evil.example",
+    "192.168.1.154:5174/path",
+    "192.168.1.154?x",
+    "192.168.1.154#x",
+    "user@192.168.1.154",
+    "0.0.0.0",
+    "127.0.0.1:5174",
+    "example.com",
+    "8.8.8.8",
+    "0xc0a80101",
+  ]) {
+    assert.throws(() => validateOrigin("http://" + host), /根地址/);
+  }
+});
+
+test("内网 Skill 包含独立可运行的地址校验及原始更新源", () => {
+  const origin = "http://192.168.1.154:5174";
+  const feed = origin + "/feeds/org.test.lan/appcast.xml";
+  const { slug, bytes } = buildSkill(
+    { name: "LAN", uid: "12345678", id: "org.test.lan", feed },
+    origin,
+    { device: "dev", root: "." },
+  );
+  const files = unzipSync(bytes);
+  const config = JSON.parse(
+    strFromU8(files[slug + "/config/application.json"]),
+  );
+  assert.equal(config.origin, origin);
+  assert.equal(config.feed, feed);
+  assert.ok(files[slug + "/scripts/origin.mjs"]);
+});

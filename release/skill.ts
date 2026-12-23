@@ -58,7 +58,7 @@ export function buildSkill(app: any, origin: string, b: any) {
   const add = (path: string, s: string) =>
     (files[slug + "/" + path] = strToU8(s));
   add("config/application.json", JSON.stringify(config, null, 2));
-  for (const f of ["release.mjs", "keychain.swift"])
+  for (const f of ["release.mjs", "origin.mjs", "keychain.swift"])
     add(
       "scripts/" + f,
       readFileSync(new URL("./agent/" + f, import.meta.url), "utf8"),

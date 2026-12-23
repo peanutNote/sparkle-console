@@ -1,3 +1,4 @@
+import { validateOrigin } from "../release/agent/origin.mjs";
 import { execFileSync, spawnSync } from "node:child_process";
 import {
   existsSync,
@@ -78,17 +79,18 @@ function check() {
 }
 function configure(existing, agent, password) {
   if (existing && agent !== existing.agent) fail("启动模式与原部署不符");
-  if (!password || Array.from(password).length < 6 || Buffer.byteLength(password) > 1024)
+  if (
+    !password ||
+    Array.from(password).length < 6 ||
+    Buffer.byteLength(password) > 1024
+  )
     fail("请设置至少 6 个字符且不超过 1024 字节的管理员密码");
   const origin =
     existing?.origin ?? process.env.HUB_PUBLIC_URL?.replace(/\/$/, "");
-  if (
-    !origin?.startsWith("https://") ||
-    !URL.canParse(origin) ||
-    new URL(origin).origin !== origin
-  )
-    fail(
-      "请使用 HTTPS 根地址，例如 https://updates.example.com，不能包含路径或凭据",
+  validateOrigin(origin);
+  if (origin.startsWith("http:"))
+    console.warn(
+      "内网 HTTP 不加密密码、设备令牌和安装包，仅限可信网络。直接访问时请确认端口为 5174。",
     );
   const profile =
     existing?.profile ?? (process.env.HUB_NOTARY_PROFILE || "sparkle-hub");

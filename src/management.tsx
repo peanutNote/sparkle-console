@@ -223,7 +223,11 @@ export function ConfigForm({
         </p>
       )}
       {create && ws.local?.startsWith("http:") && (
-        <p>当前地址仅供本机使用。远程部署请先配置 HUB_PUBLIC_URL。</p>
+        <p>
+          {ws.local.startsWith("http://127.0.0.1:")
+            ? "当前地址仅供本机使用。远程部署请先配置 HUB_PUBLIC_URL。"
+            : "当前更新源使用内网 HTTP，请确保客户端能访问该地址，并仅在可信网络中使用。"}
+        </p>
       )}
       {create && (
         <Choice
@@ -241,7 +245,8 @@ export function ConfigForm({
       {importing &&
         (!trusted ? (
           <p role="alert">
-            请通过 HTTPS 或在发布机回环地址打开管理平台后导入私钥。
+            请在发布 Mac 上打开 http://127.0.0.1:5174/admin 导入私钥，或通过
+            HTTPS 访问。
           </p>
         ) : (
           <>

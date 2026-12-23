@@ -1,3 +1,4 @@
+import { validateOrigin } from "./release/agent/origin.mjs";
 import { createServer } from "node:http";
 import { readFileSync, existsSync } from "node:fs";
 import { extname } from "node:path";
@@ -12,15 +13,10 @@ export function start(options = {}) {
     options.origin ||
     process.env.HUB_PUBLIC_URL?.replace(/\/$/, "") ||
     "http://127.0.0.1:" + port;
-  if (
-    origin !== "http://127.0.0.1:" + port &&
-    (!origin.startsWith("https://") ||
-      new URL(origin).origin !== origin ||
-      (!options.adminDigest && !process.env.HUB_ADMIN_PASSWORD))
-  )
-    throw Error(
-      "远程发布请配置 HTTPS 根地址 HUB_PUBLIC_URL 和 HUB_ADMIN_PASSWORD",
-    );
+  const local = origin === "http://127.0.0.1:" + port;
+  validateOrigin(origin, { loopback: local });
+  if (!local && !options.adminDigest && !process.env.HUB_ADMIN_PASSWORD)
+    throw Error("远程发布必须配置独立的管理员密码 HUB_ADMIN_PASSWORD");
   if (!existsSync("dist/index.html")) throw Error("请先运行 npm run build");
   const api = createApi({
     live: true,

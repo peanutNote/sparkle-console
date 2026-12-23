@@ -49,7 +49,7 @@ if [[ "$action" == update ]]; then
 fi
 if [[ "$action" == password || ( "$action" == install && ! -f "$base/config.json" ) ]]; then
   if [[ "$action" == install && -z "${HUB_PUBLIC_URL:-}" ]]; then
-    read -r 'HUB_PUBLIC_URL?请输入外部 HTTPS 根地址（如 https://updates.example.com）：'
+    read -r 'HUB_PUBLIC_URL?请输入服务根地址（内网如 http://192.168.1.154:5174，公网请用 HTTPS）：'
     export HUB_PUBLIC_URL
   fi
   if [[ -z "${HUB_ADMIN_PASSWORD:-}" ]]; then

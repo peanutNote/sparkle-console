@@ -7,7 +7,7 @@
 - 准备 macOS、Git、已完成首次启动配置的 Xcode 和系统 Python 3。运行 `xcrun --find notarytool`、`xcrun --find stapler` 确认能找到工具。
 - 使用 Node.js 24.2 或更高版本及 npm。首次安装时，如果版本不足且已有 Homebrew，脚本会尝试安装 `node@24`。没有 Homebrew 时请先安装 Node.js。推荐固定的 Homebrew 路径，避免使用依赖交互式 shell 初始化的版本管理器。
 - 选定发布账户。将 Developer ID Application 证书和配套私钥导入该用户的钥匙串，配置 Apple 公证凭据。下面的名称是默认值。使用其他名称时，首次部署前执行 `export HUB_NOTARY_PROFILE=你的凭据名`。
-- 预先准备固定的 HTTPS 根地址。发布机和开发机都要能访问它。域名、TLS 证书、DNS、反向代理、Apple 证书和凭据由管理员准备，脚本不会更改这些系统或外部服务配置。
+- 确定固定的服务根地址，确保发布机、开发机和客户端都能访问。可信内网可直连私有 IPv4 的 HTTP 地址。公网需要 HTTPS，域名、TLS 证书和反向代理由管理员准备。
 
 ```sh
 security find-identity -v -p codesigning
@@ -29,7 +29,7 @@ cd "$HOME/sparkle-console"
 
 已有仓库时直接进入目录。若使用源码压缩包，解压后在项目根目录执行 `chmod +x deploy.sh` 和 `./deploy.sh`。可先运行 `./deploy.sh check` 验证工具链和 plist 生成，它不会安装服务。
 
-首次执行按提示输入 HTTPS 根地址，例如 `https://updates.example.com`，以及至少 6 个字符的 admin 密码。密码输入不回显。sudo 提示要求的是当前 Mac 账户的密码。首次安装也可从环境变量 `HUB_PUBLIC_URL` 和 `HUB_ADMIN_PASSWORD` 读取配置，请避免将密码写进命令历史。重复部署复用原配置。密码以 scrypt 摘要存储，launchd 的 plist 不含密码。
+首次执行按提示输入服务根地址，例如 `http://192.168.1.154:5174` 或 `https://updates.example.com`，以及至少 6 个字符的 admin 密码。密码输入不回显。sudo 提示要求的是当前 Mac 账户的密码。首次安装也可从环境变量 `HUB_PUBLIC_URL` 和 `HUB_ADMIN_PASSWORD` 读取配置，请避免将密码写进命令历史。重复部署复用原配置。密码以 scrypt 摘要存储，launchd 的 plist 不含密码。
 
 脚本会安装锁文件指定的依赖，校验并准备 Sparkle 工具，编译前端，检查服务入口，注册 launchd，启动服务并检查首页、会话接口和监听进程。关闭 SSH 或终端不影响后台服务。
 
@@ -58,9 +58,25 @@ test -f .hub/hub.sqlite && test ! -e "$base/.hub" && /usr/bin/ditto .hub "$base/
 test -f "$base/.hub/hub.sqlite" && echo "请核对迁移后的数据库及 artifacts 目录"
 ```
 
-确认副本和备份完整后执行 `./deploy.sh`。沿用原来的 HTTPS 地址。跨机器迁移还需要独立迁移钥匙串中的签名身份、对应 Sparkle 密钥账户及公证凭据。只复制数据库不能恢复签名能力。
+确认副本和备份完整后执行 `./deploy.sh`。沿用原来的服务根地址。跨机器迁移还需要独立迁移钥匙串中的签名身份、对应 Sparkle 密钥账户及公证凭据。只复制数据库不能恢复签名能力。
 
-## 3. 接通 HTTPS 并验收
+## 3. 网络配置与验收
+
+### 可信内网直接访问
+
+若发布机的固定局域网 IP 是 192.168.1.154，部署时直接填 `http://192.168.1.154:5174`。也可在项目目录执行以下命令，随后按提示设置密码。
+
+```sh
+HUB_PUBLIC_URL=http://192.168.1.154:5174 ./deploy.sh
+```
+
+如果上一次首次部署报「请使用 HTTPS 根地址」，该次校验失败发生在保存配置之前，使用新版脚本重新执行首次安装即可。已成功安装的站点继续读取 config.json，更新不覆盖原地址。
+
+- 无需域名、TLS 证书或反向代理。固定发布机地址或为它设置 DHCP 地址保留。直接访问请包含端口 5174，不要填写 0.0.0.0 或 /admin 等路径。HTTP 仅允许 10.0.0.0/8、172.16.0.0/12、192.168.0.0/16 的规范 IPv4 地址。
+- 仅对可信设备放行 TCP 5174，不要映射到公网。HTTP 不加密登录密码、会话、设备令牌或传输内容，管理员及 Agent 操作建议通过可信的加密网络进行。导入 PEM 请在发布 Mac 上打开 `http://127.0.0.1:5174/admin`，生成的更新源仍使用配置的局域网地址。
+- 其他电脑可访问 `http://192.168.1.154:5174/downloads` 和 `http://192.168.1.154:5174/admin`。使用新版下载的 Skill。应用的 SUFeedURL 应使用应用详情中的地址，并在目标 Mac 上实际验证客户端的网络策略允许该 HTTP 更新源。
+
+### 公网 HTTPS 反向代理
 
 服务维持现有的 `0.0.0.0:5174` 监听。建议用防火墙阻止外部直接访问 5174，只让受信任的反向代理访问。代理需转发完整路径、原始 Host、Origin 和 Authorization，支持 512 MiB 请求体。不要缓存接口或更新源，不记录请求正文。限制管理接口和 Agent 的来源。代理本身也应配置自启动。
 
@@ -72,12 +88,14 @@ updates.example.com {
 }
 ```
 
-在仓库目录执行以下检查，第二个 curl 的域名需替换。
+### 验收
+
+在仓库目录执行以下检查，第二个 curl 换成实际的服务地址，建议从另一台电脑执行。
 
 ```sh
 ./deploy.sh status
 curl -fsS http://127.0.0.1:5174/api/downloads
-curl -fsS https://updates.example.com/api/downloads
+curl -fsS http://192.168.1.154:5174/api/downloads
 ```
 
 1. 访问 `/downloads`，新站应显示空列表。访问 `/admin`，用 admin 和首次设置的密码登录。
@@ -119,7 +137,7 @@ cd "$HOME/sparkle-console"
 
 持久目录为 `~/Library/Application Support/SparkleHub/`，其中：
 
-- `config.json` 保存固定域名、公证凭据名称、启动模式和密码摘要，权限为 600。部署时不自动更改域名。已发布客户端依赖原地址。
+- `config.json` 保存固定根地址、公证凭据名称、启动模式和密码摘要，权限为 600。部署时不自动更改地址。已发布客户端依赖原地址。
 - `.hub/hub.sqlite` 和 `.hub/artifacts/` 保存数据库及应用文件。停服后一起加密备份，另行保护钥匙串。更新时的 `backups/` 只包含 SQLite 相关文件，不包含安装包、签名私钥或配置。
 - `releases/` 保存各次构建和各自的工具，`current`、`previous` 指向当前和上一个版本。旧版本、备份和日志不会自动清理，请监控磁盘空间。
 - 系统任务文件为 `/Library/LaunchDaemons/com.peanutnote.sparkle-hub.plist`，用户任务文件为 `~/Library/LaunchAgents/com.peanutnote.sparkle-hub.plist`。
