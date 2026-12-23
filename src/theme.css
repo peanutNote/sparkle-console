@@ -1,0 +1,115 @@
+@custom-variant dark (&:is([data-theme="dark"] *));
+@theme inline {
+  --color-background: var(--paper);
+  --color-foreground: var(--ink);
+  --color-card: var(--paper);
+  --color-card-foreground: var(--ink);
+  --color-popover: var(--paper);
+  --color-popover-foreground: var(--ink);
+  --color-primary: var(--action);
+  --color-primary-foreground: var(--paper);
+  --color-secondary: var(--soft);
+  --color-secondary-foreground: var(--sub);
+  --color-muted: var(--soft);
+  --color-muted-foreground: var(--muted);
+  --color-accent: var(--wash);
+  --color-accent-foreground: var(--on);
+  --color-destructive: var(--danger);
+  --color-border: var(--edge);
+  --color-input: var(--input-line);
+  --color-ring: var(--action);
+  --font-sans: var(--ui);
+  --radius-sm: 5px;
+  --radius-md: 8px;
+  --radius-lg: 10px;
+  --radius-xl: 14px;
+}
+:root {
+  color-scheme: light;
+  --paper: #fff;
+  --canvas: #f6f8fc;
+  --sidebar: #f8faff;
+  --edge: #e4eaf3;
+  --input-line: #d3ddeb;
+  --ink: #14213c;
+  --text: #30405b;
+  --sub: #54637a;
+  --muted: #63748d;
+  --soft: #f0f4fa;
+  --wash: #edf4ff;
+  --tint: #e2edff;
+  --action: #2466ef;
+  --on: #1855ce;
+  --danger: #c23641;
+  --green: #0a7858;
+  --green-bg: #e4f7ef;
+  --warn: #94530a;
+  --warn-bg: #fff5df;
+  --teal: #0bb5a8;
+  --violet: #8065ec;
+  --orange: #e99832;
+  --ui:
+    "Nunito Variable", -apple-system, BlinkMacSystemFont, "PingFang SC",
+    "Microsoft Yahei", sans-serif;
+  --shadow: 0 14px 48px -10px #0a23402b, 0 3px 12px #1323390d;
+  --card-shadow: 0 2px 5px #14284904;
+  --speed: 160ms;
+  --ease: cubic-bezier(0.22, 0.72, 0.22, 1);
+  --control: 36px;
+  --compact: 32px;
+  --unit: 4px;
+  --pad: clamp(22px, 2.45vw, 42px);
+  --gap: clamp(16px, 1.4vw, 26px);
+  --nav: clamp(205px, 16vw, 246px);
+  --title: 62px;
+}
+@layer base {
+  * {
+    border-color: var(--edge);
+  }
+  body {
+    font: 14px/1.5 var(--ui);
+    color: var(--ink);
+    background: var(--canvas);
+    -webkit-font-smoothing: antialiased;
+  }
+  button,
+  a,
+  [role="menuitem"],
+  [role="option"] {
+    cursor: pointer;
+  }
+  strong {
+    font-weight: 700;
+  }
+  h1 {
+    font-size: 25px;
+    font-weight: 720;
+    letter-spacing: -0.5px;
+  }
+  h2 {
+    font-size: 16px;
+    font-weight: 650;
+  }
+  h3 {
+    font-size: 15px;
+    font-weight: 650;
+  }
+  small,
+  time {
+    display: block;
+    color: var(--muted);
+    font-size: 12px;
+    font-weight: 500;
+  }
+  time {
+    min-width: 64px;
+    text-align: right;
+    font-variant-numeric: tabular-nums;
+  }
+  p {
+    color: var(--sub);
+    line-height: 1.75;
+    margin: 14px 0;
+  }
+}

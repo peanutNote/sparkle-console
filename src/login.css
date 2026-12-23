@@ -1,0 +1,117 @@
+.login {
+  display: grid;
+  min-width: 900px;
+  grid-template-columns: 53% 47%;
+  min-height: 100dvh;
+  background: var(--paper);
+}
+.showcase,
+.signin {
+  display: flex;
+  flex-direction: column;
+  align-items: center;
+  justify-content: center;
+  position: relative;
+}
+.showcase {
+  isolation: isolate;
+  overflow: hidden;
+  min-height: 620px;
+  padding: 65px 0 62px;
+  background:
+    radial-gradient(ellipse at 50% 53%, #cce2ff 0%, transparent 63%),
+    linear-gradient(155deg, #f1f7ff, #dfedff 64%, #eef6ff);
+  text-align: center;
+}
+.showcase:before {
+  content: "";
+  position: absolute;
+  inset: 0;
+  background: radial-gradient(#6d9ddd50 0.85px, transparent 1px) center/22px
+    22px;
+  mask-image: linear-gradient(
+    transparent,
+    black 30%,
+    black 60%,
+    transparent 92%
+  );
+  z-index: -1;
+}
+.showcase .brand {
+  position: absolute;
+  top: 32px;
+  left: 6%;
+  height: auto;
+  font-size: 25px;
+  gap: 12px;
+  padding: 0;
+}
+.showcase h2 {
+  justify-content: center;
+  font-size: clamp(24px, 2vw, 32px);
+  letter-spacing: 0.8px;
+  font-weight: 670;
+}
+.showcase p {
+  margin: 10px 0 0;
+  font-size: 15px;
+  letter-spacing: 0.5px;
+  color: #475f87;
+}
+.art {
+  width: min(94%, 82vh, 810px);
+  margin-top: -2%;
+  margin-bottom: 1%;
+}
+.signin form {
+  display: block;
+  width: clamp(340px, 28vw, 432px);
+  margin: 48px auto;
+}
+.signin h1 {
+  font-size: 30px;
+}
+.signin p {
+  margin: 6px 0 35px;
+  color: var(--muted);
+  font-size: 15px;
+}
+.signin label {
+  font-size: 14px;
+  font-weight: 600;
+  margin: 22px 0 9px;
+}
+.login-field {
+  position: relative;
+  display: flex;
+  align-items: center;
+}
+.login-field > svg {
+  position: absolute;
+  left: 15px;
+  color: var(--muted);
+  width: 18px;
+}
+.login-field button {
+  position: absolute;
+  right: 8px;
+  color: var(--sub);
+}
+.login-field input {
+  padding: 0 46px;
+  height: 48px;
+  font-size: 15px;
+  border-radius: var(--radius-lg);
+}
+.signin [role="alert"] {
+  height: 34px;
+  line-height: 34px;
+}
+.signin [data-slot="button"][type="submit"] {
+  width: 100%;
+  height: 48px;
+  font-size: 16px;
+  gap: 10px;
+  border-radius: var(--radius-lg);
+  box-shadow: 0 5px 14px #2466ef24;
+}

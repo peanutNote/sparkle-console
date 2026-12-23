@@ -1,0 +1,32 @@
+# 依赖与构建产物
+node_modules/
+dist/
+.vite/
+*.tsbuildinfo
+
+# 发布与演示工作区、本地配置和签名材料
+.hub/
+.env
+.env.*
+!.env.example
+*.local
+*.pem
+*.key
+*.p12
+*.pfx
+*.p8
+*.dmg
+*.pkg
+*.zip
+
+# 测试、日志与临时文件
+test-results/
+playwright-report/
+blob-report/
+coverage/
+*.log
+*.tmp
+*.swp
+.DS_Store
+.idea/
+.vscode/

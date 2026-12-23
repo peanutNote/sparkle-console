@@ -1,0 +1,103 @@
+@import "tailwindcss";
+@import "tw-animate-css";
+@import "@fontsource-variable/nunito/index.css";
+@import "./theme.css";
+@import "./controls.css";
+@import "./workspace.css";
+@import "./login.css";
+.appicon {
+  width: 37px;
+  height: 37px;
+  border-radius: 10px;
+  color: white;
+  background: linear-gradient(145deg, #a291ff, #5236ec);
+  box-shadow:
+    inset 0 1px 3px #ffffff6b,
+    inset 0 -2px 4px #15162b22,
+    0 2px 4px #14124812;
+}
+.appicon svg {
+  filter: drop-shadow(0 1px 2px #0001);
+}
+.c1 {
+  background: linear-gradient(140deg, #61d5ff, #1678f4 75%);
+}
+.c1 svg {
+  fill: #ffffff40;
+}
+.c2 {
+  background: linear-gradient(140deg, #ffca59, #ff6146 80%);
+}
+.c3 {
+  background: linear-gradient(140deg, #42dfc5, #00a29a);
+}
+.c4 {
+  background: linear-gradient(140deg, #ff8ebb, #d13983);
+}
+.c5 {
+  background: #20263b;
+}
+.c6 {
+  background: #53a6ff;
+}
+.c7 {
+  background: #fa9666;
+}
+.legend {
+  font-size: 12px;
+  color: var(--sub);
+  gap: 7px;
+  margin: 12px 0 20px;
+}
+.legend b {
+  width: 9px;
+  height: 9px;
+  background: var(--action);
+  border-radius: 50%;
+}
+.legend b + b {
+  margin-left: 12px;
+  background: var(--teal);
+}
+.plot {
+  position: relative;
+  flex: 1;
+  margin: 0 15px 27px 43px;
+  color: var(--muted);
+  font-size: 12px;
+}
+.plot svg {
+  position: absolute;
+  overflow: visible;
+}
+.gridline {
+  border-top: 1px dashed var(--edge);
+  position: absolute;
+  width: 100%;
+}
+.gridline span {
+  position: absolute;
+  right: calc(100% + 12px);
+  transform: translateY(-50%);
+}
+.tick {
+  position: absolute;
+  bottom: -26px;
+  transform: translateX(-50%);
+}
+.cursor {
+  position: absolute;
+  top: 0;
+  bottom: 0;
+  border-left: 1px dashed #aaa;
+  pointer-events: none;
+}
+.cursor div {
+  position: absolute;
+  background: #25243a;
+  color: white;
+  border-radius: 9px;
+  padding: 9px 14px;
+  white-space: nowrap;
+  line-height: 1.8;
+}

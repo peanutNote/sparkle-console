@@ -1,0 +1,356 @@
+.shell {
+  display: grid;
+  grid-template-columns: var(--nav) minmax(0, 1fr);
+  transition: grid-template-columns 0.22s var(--ease);
+}
+.switched {
+  grid-template-columns: 0 minmax(0, 1fr);
+}
+.switched aside {
+  visibility: hidden;
+}
+aside {
+  height: 100dvh;
+  position: sticky;
+  top: 0;
+  background: var(--sidebar);
+  border-right: 1px solid var(--edge);
+  display: flex;
+  flex-direction: column;
+  padding: 0 14px;
+  overflow: auto;
+}
+.brand,
+aside a,
+header,
+.head,
+.tools,
+.entry,
+.metrics [data-slot="card"] > div,
+.legend,
+h2,
+.status,
+.legacy {
+  display: flex;
+  align-items: center;
+}
+.brand {
+  height: 79px;
+  gap: 10px;
+  flex: none;
+  font-size: 21px;
+  font-weight: 820;
+  letter-spacing: -0.8px;
+  padding-left: 10px;
+  white-space: nowrap;
+}
+nav {
+  flex: 1;
+}
+nav small {
+  margin: 17px 13px 10px;
+  font-size: 12px;
+}
+nav > div:nth-child(5) {
+  border-top: 1px solid var(--edge);
+  margin-top: 22px;
+  padding-top: 4px;
+}
+nav button[data-slot],
+aside a,
+.profile[data-slot] {
+  gap: 12px;
+  width: 100%;
+  height: 43px;
+  margin: 4px 0;
+  justify-content: flex-start;
+  padding: 0 13px;
+  border-radius: var(--radius-md);
+  font-size: 14px;
+  color: var(--sub);
+}
+nav button.active[data-slot] {
+  background: var(--tint);
+  color: var(--on);
+  font-weight: 700;
+}
+nav button[data-slot] svg,
+aside a svg,
+header button[data-slot] svg {
+  width: 18px;
+  height: 18px;
+  stroke-width: 1.8;
+}
+aside a {
+  font-size: 13px;
+}
+aside a:hover {
+  background: var(--soft);
+  color: var(--action);
+}
+.profile[data-slot] {
+  height: 74px;
+  border-top: 1px solid var(--edge);
+  border-radius: 0;
+  text-align: left;
+  color: var(--ink);
+  margin: 5px 0 0;
+}
+.profile [data-slot="avatar-fallback"] {
+  color: var(--on);
+  background: var(--tint);
+  font-weight: 800;
+}
+header {
+  height: var(--title);
+  background: var(--paper);
+  border-bottom: 1px solid var(--edge);
+  padding: 0 var(--pad);
+  gap: 13px;
+  font-size: 13px;
+  color: var(--sub);
+}
+header strong {
+  color: var(--ink);
+}
+header [data-slot="separator"] {
+  height: 17px;
+  margin-right: 5px;
+}
+header > button:first-child {
+  margin-left: -9px;
+}
+.bell {
+  position: relative;
+  margin-right: -8px;
+}
+.bell b {
+  position: absolute;
+  right: 7px;
+  top: 6px;
+  background: var(--action);
+  border: 1px solid var(--paper);
+  border-radius: 50%;
+  width: 8px;
+  height: 8px;
+}
+.legacy {
+  padding: 12px var(--pad);
+  background: var(--warn-bg);
+  color: var(--warn);
+  gap: 12px;
+}
+.content {
+  max-width: 1660px;
+  margin: auto;
+  padding: 26px var(--pad) 48px;
+  display: grid;
+  gap: var(--gap);
+  grid-template-columns: minmax(0, 1fr);
+}
+.head,
+.entry {
+  justify-content: space-between;
+  gap: 10px;
+}
+h2 {
+  gap: 9px;
+}
+.entry {
+  padding: 13px 0;
+  border-bottom: 1px solid var(--edge);
+  overflow-wrap: anywhere;
+}
+.metrics,
+.middle {
+  display: grid;
+  gap: var(--gap);
+  grid-template-columns: repeat(4, minmax(0, 1fr));
+}
+.metrics [data-slot="card"] {
+  padding: 18px 20px;
+  position: relative;
+}
+.metrics [data-slot="card"] > div {
+  color: var(--sub);
+  gap: 10px;
+  font-size: 13px;
+  font-weight: 500;
+}
+.metrics [data-slot="card"] > div span,
+.appicon {
+  display: inline-grid;
+  place-items: center;
+  flex: none;
+}
+.metrics [data-slot="card"] > div span {
+  width: 32px;
+  height: 32px;
+  border-radius: var(--radius-md);
+}
+.metrics strong {
+  font-size: 29px;
+  line-height: 1.25;
+  letter-spacing: -0.8px;
+  margin-top: 10px;
+  font-weight: 760;
+  font-variant-numeric: tabular-nums;
+}
+.spark {
+  position: absolute;
+  right: 8%;
+  bottom: 20px;
+  width: 32%;
+  max-width: 98px;
+  overflow: visible;
+}
+.middle {
+  grid-template-columns: minmax(0, 1.85fr) minmax(325px, 1fr);
+}
+.chart,
+.recent,
+.pad {
+  padding: 20px 22px;
+}
+.chart,
+.recent {
+  height: 320px;
+}
+.chart [data-slot="select-trigger"],
+.recent .head {
+  height: var(--compact);
+}
+.link[data-slot] {
+  color: var(--action);
+  font-size: 13px;
+  gap: 3px;
+  padding: 0;
+  height: auto;
+}
+.releases {
+  display: flex;
+  flex-direction: column;
+  flex: 1;
+  margin-top: 7px;
+}
+.releases button[data-slot] {
+  flex: 1;
+  text-align: left;
+  gap: 12px;
+  min-height: 55px;
+  border-bottom: 1px solid var(--edge);
+  padding: 0;
+  border-radius: 0;
+}
+.releases button[data-slot]:last-child {
+  border: none;
+}
+.releases button > span:nth-child(2) {
+  flex: 1;
+  min-width: 0;
+  overflow: hidden;
+  text-overflow: ellipsis;
+}
+.identity[data-slot] {
+  height: auto;
+  padding: 0;
+  gap: 12px;
+  text-align: left;
+  color: var(--ink);
+  white-space: normal;
+  overflow-wrap: anywhere;
+}
+.identity[data-slot]:hover {
+  background: transparent;
+  color: var(--on);
+}
+.identity[data-slot] svg,
+.releases button[data-slot] svg {
+  width: 22px;
+  height: 22px;
+}
+.list {
+  overflow: hidden;
+}
+.list > .head {
+  padding: 18px 22px;
+}
+[data-slot="table"] {
+  font-size: 13px;
+  color: var(--text);
+}
+[data-slot="table-head"],
+[data-slot="table-cell"] {
+  padding: 12px 14px;
+  border-top: 1px solid var(--edge);
+}
+[data-slot="table-head"] {
+  background: var(--sidebar);
+  font-size: 12px;
+  color: var(--sub);
+}
+th:first-child,
+td:first-child {
+  padding-left: 22px;
+}
+th:last-child,
+td:last-child {
+  text-align: center;
+  width: 80px;
+}
+.status {
+  gap: 6px;
+  color: var(--green);
+}
+.status:before {
+  content: "";
+  background: currentColor;
+  width: 7px;
+  height: 7px;
+  border-radius: 50%;
+}
+.phase {
+  color: var(--on);
+}
+.idle {
+  color: var(--muted);
+}
+.pad form {
+  max-width: 620px;
+  margin-top: 20px;
+}
+@media (max-width: 1140px) {
+  .shell {
+    grid-template-columns: min(20vw, 184px) minmax(0, 1fr);
+    --pad: 16px;
+    --gap: 12px;
+  }
+  .switched {
+    grid-template-columns: 0 minmax(0, 1fr);
+  }
+  .metrics [data-slot="card"],
+  .chart,
+  .recent {
+    padding: 14px;
+  }
+  .spark {
+    width: 24%;
+  }
+  .brand {
+    padding: 0;
+    font-size: 18px;
+  }
+}
+
+main {
+  min-width: 0;
+  overflow-x: auto;
+}
+main > header,
+main > .content {
+  min-width: 820px;
+}
+.switched aside {
+  padding: 0;
+  overflow: hidden;
+}
