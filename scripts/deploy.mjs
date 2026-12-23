@@ -88,10 +88,6 @@ function configure(existing, agent, password) {
   const origin =
     existing?.origin ?? process.env.HUB_PUBLIC_URL?.replace(/\/$/, "");
   validateOrigin(origin);
-  if (origin.startsWith("http:"))
-    console.warn(
-      "内网 HTTP 不加密密码、设备令牌和安装包，仅限可信网络。直接访问时请确认端口为 5174。",
-    );
   const profile =
     existing?.profile ?? (process.env.HUB_NOTARY_PROFILE || "sparkle-hub");
   return {

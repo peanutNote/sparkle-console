@@ -148,3 +148,101 @@ test("旧修订不可覆盖现有工作区", async ({ page }) => {
   });
   expect(stale.status()).toBe(409);
 });
+
+test("内网 HTTP 的更新源列表与预览弹窗都可复制，失败时选中全文", async ({
+  page,
+}) => {
+  // 通过本地预览模拟非安全来源，拦截复制事件避免写入机器的剪贴板。
+  const origin = "http://192.168.1.154:5174";
+  const { initial } = await import("./src/data");
+  await page.route(origin + "/**", async (route) => {
+    const path = new URL(route.request().url()).pathname;
+    if (path === "/api/session")
+      return route.fulfill({ json: { expires: Date.now() + 600000 } });
+    if (path === "/api/workspace")
+      return route.fulfill({
+        json: { state: { ...initial, host: origin + "/feeds" }, revision: 0 },
+      });
+    const response = await page.request.get("http://127.0.0.1:5194" + path);
+    return route.fulfill({ response });
+  });
+  await page.addInitScript(() => {
+    document.addEventListener("copy", (event) => {
+      event.preventDefault();
+      const field = document.activeElement;
+      if (field instanceof HTMLTextAreaElement)
+        document.body.dataset.copied = field.value.slice(
+          field.selectionStart,
+          field.selectionEnd,
+        );
+    });
+  });
+  await page.goto(origin + "/admin");
+  expect(await page.evaluate(() => window.isSecureContext)).toBe(false);
+  await page.getByRole("button", { name: "Appcast 源" }).click();
+  const url = origin + "/feeds/" + initial.apps[0].id + "/appcast.xml";
+  const copy = page.getByRole("button", { name: "复制地址" }).first();
+  await copy.click();
+  await expect(page.locator("body")).toHaveAttribute("data-copied", url);
+  await expect(copy).toBeFocused();
+  await page.getByText(url, { exact: true }).click();
+  const dialog = page.getByRole("dialog", { name: "Appcast 预览" });
+  const xml = await dialog.locator("pre").innerText();
+  await dialog.getByText("复制 XML").click();
+  await expect(page.locator("body")).toHaveAttribute("data-copied", xml);
+  await dialog.getByText("复制地址").click();
+  await expect(page.locator("body")).toHaveAttribute("data-copied", url);
+  await page.evaluate(() => {
+    document.execCommand = () => false;
+  });
+  await dialog.getByText("复制 XML").click();
+  const field = page.getByLabel("待复制内容");
+  await expect(field).toBeFocused();
+  expect(
+    await field.evaluate((f: HTMLTextAreaElement) =>
+      f.value.slice(f.selectionStart, f.selectionEnd),
+    ),
+  ).toBe(xml);
+  await page.keyboard.press("Escape");
+  await expect(dialog).toBeVisible();
+});
+
+test("安全上下文使用剪贴板接口，权限被拒时允许手动复制并恢复焦点", async ({
+  page,
+}) => {
+  await page.addInitScript(() => {
+    Object.defineProperty(navigator, "clipboard", {
+      value: {
+        async writeText(text: string) {
+          if (document.body.dataset.deny)
+            throw new DOMException("拒绝复制", "NotAllowedError");
+          document.body.dataset.copied = text;
+        },
+      },
+    });
+    document.execCommand = () => {
+      document.body.dataset.fallback = "true";
+      return false;
+    };
+  });
+  await login(page);
+  await page.getByRole("button", { name: "Appcast 源" }).click();
+  const row = page.locator("tbody tr").first();
+  const trigger = row.getByRole("button", { name: "复制地址" });
+  const url = await row.locator("button.link").innerText();
+  await trigger.click();
+  await expect(page.locator("body")).toHaveAttribute("data-copied", url);
+  await page.evaluate(() => {
+    document.body.dataset.deny = "yes";
+  });
+  await trigger.click();
+  const field = page.getByLabel("待复制内容");
+  await expect(field).toHaveValue(url);
+  await expect(field).toBeFocused();
+  await expect(page.locator("body")).not.toHaveAttribute(
+    "data-fallback",
+    "true",
+  );
+  await page.keyboard.press("Escape");
+  await expect(trigger).toBeFocused();
+});

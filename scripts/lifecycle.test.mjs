@@ -281,4 +281,59 @@ test("内网 Skill 包含独立可运行的地址校验及原始更新源", () =
   assert.equal(config.origin, origin);
   assert.equal(config.feed, feed);
   assert.ok(files[slug + "/scripts/origin.mjs"]);
+  assert.match(strFromU8(files[slug + "/SKILL.md"]), /固定使用企业局域网 HTTP/);
+  assert.doesNotMatch(
+    strFromU8(files[slug + "/scripts/release.mjs"]),
+    /当前 Skill 通过内网 HTTP|上传内容未加密/,
+  );
+});
+
+import { prepareDistribution } from "../release/mac.ts";
+
+test("发布机只补缺失的签名和公证，拒绝替换不匹配的发行签名", async () => {
+  async function processBuild(kind, ticket, signing = "server") {
+    const calls = [];
+    let valid = kind === "bound";
+    const ops = {
+      async checkCode(path, hash) {
+        assert.equal(hash, "bound");
+        if (!valid) throw Error("签名不匹配");
+      },
+      async canSignBuild() {
+        return kind === "build";
+      },
+      async signApp() {
+        calls.push("sign");
+        valid = true;
+      },
+      async notarize() {
+        calls.push("notary");
+      },
+      async run(command, args) {
+        if (command === "/usr/sbin/spctl") calls.push("assess");
+        else {
+          assert.deepEqual(args, ["stapler", "validate", "App.app"]);
+          if (!ticket) throw Error("无票据");
+        }
+      },
+    };
+    await prepareDistribution(
+      ".",
+      "App.app",
+      { cert: { hash: "bound" }, signing },
+      () => {},
+      ops,
+    );
+    return calls;
+  }
+  assert.deepEqual(await processBuild("build", false), [
+    "sign",
+    "notary",
+    "assess",
+  ]);
+  assert.deepEqual(await processBuild("bound", false), ["notary", "assess"]);
+  assert.deepEqual(await processBuild("bound", true), ["assess"]);
+  assert.deepEqual(await processBuild("bound", true, "client"), ["assess"]);
+  await assert.rejects(processBuild("other", true), /无法验证绑定/);
+  await assert.rejects(processBuild("build", false, "client"), /无法验证绑定/);
 });

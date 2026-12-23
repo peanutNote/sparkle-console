@@ -90,7 +90,7 @@ node scripts/release.mjs publish TASK_ID --confirm
 ```
 
 - 平台校验上传 ZIP（最多 512 MiB，解压最多 2 GiB）中单个顶层应用的 Bundle ID、更新源、公钥、Sparkle 2 框架、主程序、版本、架构与最低系统。需要点分数字版本，Build 必须高于该应用全部历史 Build，包括 Beta 和撤回版本。当前不支持要求全量 Appcast 签名的客户端。
-- 服务端签名适用于普通应用。含描述文件、插件、扩展或独立 Entitlements 的工程请在「发布配置」选择客户端签名，在开发机用绑定证书签名并保留权限。发布机仍会核对签名和证书指纹。公证失败可根据任务中公证 ID 执行 `xcrun notarytool log 公证ID --keychain-profile sparkle-hub`。
+- 默认服务端签名时，开发机无需安装 Developer ID Application 证书。普通未签名、临时签名和开发签名应用由发布机签名。已通过绑定证书验签的应用保留签名，已装订且验证通过的公证票据会复用，缺少有效票据则提交公证并装订。其他发行证书或损坏的发行签名会被拒绝。含描述文件、插件、扩展或独立 Entitlements 的应用需预先用绑定证书签名。「客户端签名」模式只接受已用绑定证书签名的应用。所有模式均检查发布机证书、Gatekeeper 和最终 Sparkle 更新包签名。公证失败可根据任务中公证 ID 执行 `xcrun notarytool log 公证ID --keychain-profile sparkle-hub`。
 - 发布机完成公证、装订、Gatekeeper 检查、重新打包、EdDSA 签名及验签后进入「待发布」。在「发布任务」展开记录确认，或通过 Agent 确认。发布前重新验签、核对摘要和证书。Agent 会回读更新源，若回读失败请先核对网站与代理。处理中重启服务会中断任务，需要重新上传。
 - 可用 `--beta` 或 `--stable` 覆盖渠道。Beta 客户端要明确允许 beta 渠道。用 `--full`、`--phased` 或 `--critical` 选择全量、按 86400 秒阶段间隔或关键更新。客户端根据 Sparkle 配置执行。Git 说明模式用 `--commit=完整哈希` 记录基线。
 - 平台启动及每 24 小时检查身份，临期 30 天和 7 天提示。证书删除、失效、吊销检查失败或私钥不可用时无法完成新发布。在「应用详情 → 发布配置」重新绑定后重新上传。已发布版本仍可下载。

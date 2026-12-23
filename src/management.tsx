@@ -222,12 +222,8 @@ export function ConfigForm({
           发布机缺少 Sparkle 工具，请运行 npm run setup:sparkle 后重启。
         </p>
       )}
-      {create && ws.local?.startsWith("http:") && (
-        <p>
-          {ws.local.startsWith("http://127.0.0.1:")
-            ? "当前地址仅供本机使用。远程部署请先配置 HUB_PUBLIC_URL。"
-            : "当前更新源使用内网 HTTP，请确保客户端能访问该地址，并仅在可信网络中使用。"}
-        </p>
+      {create && ws.local?.startsWith("http://127.0.0.1:") && (
+        <p>当前地址仅供本机使用。远程部署请先配置 HUB_PUBLIC_URL。</p>
       )}
       {create && (
         <Choice
@@ -327,7 +323,11 @@ export function ConfigForm({
             options={["服务端签名", "客户端签名"]}
             change={sign}
           />
-          <small>包含扩展、自定义权限的应用请选择客户端签名。</small>
+          <small>
+            {signing === "客户端签名"
+              ? "仅接受已用绑定证书签名的应用，平台不会重签。"
+              : "普通应用由平台补签，已有有效绑定签名会保留。含扩展、插件、描述文件或独立权限的应用需先签名。"}
+          </small>
           <div className="grid grid-cols-2 gap-3">
             <Choice
               label="渠道"

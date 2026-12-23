@@ -1,3 +1,4 @@
+import { copyText } from "./clipboard";
 import {
   ConfigForm,
   Details,
@@ -119,6 +120,8 @@ export default function Hub({
   const [db, save] = useState<State>(workspace.state ?? initial);
   const [revision, revise] = useState(workspace.revision);
   const saving = useRef(false);
+  const manualField = useRef<HTMLTextAreaElement>(null);
+  const copyTrigger = useRef<HTMLButtonElement | null>(null);
   const [legacy, offer] = useState(() => {
     try {
       return !workspace.state && !!localStorage.getItem(storage);
@@ -130,6 +133,7 @@ export default function Hub({
   const [page, setPage] = useState(0),
     [side, toggle] = useState(false),
     [modal, open] = useState(""),
+    [manualCopy, setManualCopy] = useState(""),
     [id, pick] = useState(apps[0]?.id ?? ""),
     [selected, show] = useState(items[0]),
     [filter, setFilter] = useState(channels[0]),
@@ -284,12 +288,11 @@ export default function Hub({
       saving.current = false;
     }
   }
-  async function copy(text: string) {
-    try {
-      await navigator.clipboard.writeText(text);
-      toast.success("已复制到剪贴板");
-    } catch {
-      toast.error("复制失败，请手动复制");
+  async function copy(text: string, trigger: HTMLButtonElement) {
+    if (await copyText(text, trigger)) toast.success("已复制到剪贴板");
+    else {
+      copyTrigger.current = trigger;
+      setManualCopy(text);
     }
   }
   async function restore() {
@@ -687,7 +690,9 @@ export default function Hub({
                                     variant="ghost"
                                     size="icon-sm"
                                     aria-label="复制地址"
-                                    onClick={() => copy(url(a))}
+                                    onClick={(e) =>
+                                      copy(url(a), e.currentTarget)
+                                    }
                                   >
                                     <Copy size={17} />
                                   </Button>
@@ -957,10 +962,15 @@ export default function Hub({
                 <p>{url(current)}</p>
                 <pre>{xml}</pre>
                 <div className="tools mt-4">
-                  <Button variant="outline" onClick={() => copy(url(current))}>
+                  <Button
+                    variant="outline"
+                    onClick={(e) => copy(url(current), e.currentTarget)}
+                  >
                     复制地址
                   </Button>
-                  <Button onClick={() => copy(xml)}>复制 XML</Button>
+                  <Button onClick={(e) => copy(xml, e.currentTarget)}>
+                    复制 XML
+                  </Button>
                 </div>
               </>
             )}
@@ -1040,6 +1050,41 @@ export default function Hub({
               />
             )}
             {error && <p role="alert">{error}</p>}
+          </DialogContent>
+        </Dialog>
+        <Dialog
+          open={!!manualCopy}
+          onOpenChange={(v) => {
+            if (!v) setManualCopy("");
+          }}
+        >
+          <DialogContent
+            className="modal"
+            aria-describedby="copy-instructions"
+            onCloseAutoFocus={(e) => {
+              e.preventDefault();
+              copyTrigger.current?.focus({ preventScroll: true });
+              copyTrigger.current = null;
+            }}
+            onOpenAutoFocus={(e) => {
+              e.preventDefault();
+              const field = manualField.current;
+              field?.focus();
+              field?.select();
+            }}
+          >
+            <DialogTitle>手动复制</DialogTitle>
+            <p id="copy-instructions">
+              浏览器未能自动复制。请按 ⌘C 或 Ctrl+C 复制下方内容。
+            </p>
+            <Textarea
+              ref={manualField}
+              aria-label="待复制内容"
+              readOnly
+              value={manualCopy}
+              className="max-h-72 font-mono"
+              onFocus={(e) => e.currentTarget.select()}
+            />
           </DialogContent>
         </Dialog>
       </div>

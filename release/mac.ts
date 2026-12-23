@@ -293,11 +293,15 @@ async function signApp(path: string, hash: string) {
       const file = join(dir, entry.name);
       if (entry.isDirectory()) {
         if (/\.(appex|plugin|systemextension|kext)$/i.test(file))
-          throw Error("包含扩展或插件，请使用客户端签名模式");
+          throw Error(
+            "包含扩展或插件，请先用绑定的 Developer ID Application 签名后再上传",
+          );
         await walk(file);
         if (/\.(app|framework|xpc)$/i.test(file)) targets.push(file);
       } else if (entry.name === "embedded.provisionprofile")
-        throw Error("包含描述文件，请使用客户端签名模式");
+        throw Error(
+          "包含描述文件，请先用绑定的 Developer ID Application 签名后再上传",
+        );
       else if (file.endsWith(".dylib")) targets.push(file);
     }
   }
@@ -312,7 +316,7 @@ async function signApp(path: string, hash: string) {
     );
     if (ent.includes("<key>"))
       throw Error(
-        "检测到独立 Entitlements，请改用客户端签名模式以保留应用权限",
+        "检测到独立 Entitlements，请先用绑定的 Developer ID Application 签名以保留权限",
       );
   }
   for (const file of targets)
@@ -350,17 +354,32 @@ export function proof(file: string, key: string, sig: string) {
     sha256: createHash("sha256").update(bytes).digest("hex"),
   };
 }
-export async function processApp(
+// 只有明确识别出的普通构建产物才允许覆盖签名，未知签名或损坏的发行包不能自动重签。
+async function canSignBuild(path: string) {
+  try {
+    const { stderr } = await exec(cs, ["-dvv", path], {
+      timeout: 30000,
+      env: { PATH: "/usr/bin:/bin", LANG: "en_US.UTF-8" },
+    });
+    return /^(?:Signature=adhoc$|Authority=Apple Development: |Authority=Mac Developer: )/m.test(
+      stderr,
+    );
+  } catch (error: any) {
+    if (
+      error.code === 1 &&
+      /: code object is not signed at all\s*$/.test(error.stderr)
+    )
+      return true;
+    throw error;
+  }
+}
+
+async function notarize(
   dir: string,
   path: string,
-  app: any,
+  profile: string,
   stage: (s: string, detail?: object) => void,
 ) {
-  const profile = app.profile;
-  stage("签名中");
-  await certificate(app.cert.hash, dir, true);
-  if (app.signing === "server") await signApp(path, app.cert.hash);
-  await checkCode(path, app.cert.hash);
   stage("公证中");
   const input = join(dir, "notary.zip");
   await pack(path, input);
@@ -387,9 +406,50 @@ export async function processApp(
   stage("装订中");
   await run("/usr/bin/xcrun", ["stapler", "staple", path]);
   await run("/usr/bin/xcrun", ["stapler", "validate", path]);
-  await checkCode(path, app.cert.hash);
-  await run("/usr/sbin/spctl", ["--assess", "--type", "execute", path]);
-  stage("打包中");
+}
+
+export async function prepareDistribution(
+  dir: string,
+  path: string,
+  app: any,
+  stage: (s: string, detail?: object) => void,
+  ops = { checkCode, canSignBuild, signApp, notarize, run },
+) {
+  const hash = app.cert.hash;
+  let preserved = true;
+  try {
+    await ops.checkCode(path, hash);
+  } catch (error) {
+    if (app.signing !== "server" || !(await ops.canSignBuild(path)))
+      throw Error(
+        "无法验证绑定的 Developer ID Application 签名，请检查证书是否匹配及应用是否完整。 " +
+          String(error),
+      );
+    preserved = false;
+    stage("签名中");
+    await ops.signApp(path, hash);
+    await ops.checkCode(path, hash);
+  }
+  const stapled =
+    preserved &&
+    (await ops.run("/usr/bin/xcrun", ["stapler", "validate", path]).then(
+      () => true,
+      () => false,
+    ));
+  if (!stapled) await ops.notarize(dir, path, app.profile, stage);
+  await ops.checkCode(path, hash);
+  await ops.run("/usr/sbin/spctl", ["--assess", "--type", "execute", path]);
+  stage("打包中", { signatureReused: preserved, ticketReused: stapled });
+}
+
+export async function processApp(
+  dir: string,
+  path: string,
+  app: any,
+  stage: (s: string, detail?: object) => void,
+) {
+  await certificate(app.cert.hash, dir, true);
+  await prepareDistribution(dir, path, app, stage);
   const file = join(dir, "release.zip");
   await pack(path, file);
   stage("验签中");
