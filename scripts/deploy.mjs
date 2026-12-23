@@ -78,8 +78,8 @@ function check() {
 }
 function configure(existing, agent, password) {
   if (existing && agent !== existing.agent) fail("启动模式与原部署不符");
-  if (!password || password.length < 12 || Buffer.byteLength(password) > 1024)
-    fail("请设置至少 12 个字符且不超过 1024 字节的管理员密码");
+  if (!password || Array.from(password).length < 6 || Buffer.byteLength(password) > 1024)
+    fail("请设置至少 6 个字符且不超过 1024 字节的管理员密码");
   const origin =
     existing?.origin ?? process.env.HUB_PUBLIC_URL?.replace(/\/$/, "");
   if (

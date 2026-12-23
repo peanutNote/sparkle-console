@@ -29,7 +29,7 @@ cd "$HOME/sparkle-console"
 
 已有仓库时直接进入目录。若使用源码压缩包，解压后在项目根目录执行 `chmod +x deploy.sh` 和 `./deploy.sh`。可先运行 `./deploy.sh check` 验证工具链和 plist 生成，它不会安装服务。
 
-首次执行按提示输入 HTTPS 根地址，例如 `https://updates.example.com`，以及至少 12 个字符的 admin 密码。密码输入不回显。sudo 提示要求的是当前 Mac 账户的密码。首次安装也可从环境变量 `HUB_PUBLIC_URL` 和 `HUB_ADMIN_PASSWORD` 读取配置，请避免将密码写进命令历史。重复部署复用原配置。密码以 scrypt 摘要存储，launchd 的 plist 不含密码。
+首次执行按提示输入 HTTPS 根地址，例如 `https://updates.example.com`，以及至少 6 个字符的 admin 密码。密码输入不回显。sudo 提示要求的是当前 Mac 账户的密码。首次安装也可从环境变量 `HUB_PUBLIC_URL` 和 `HUB_ADMIN_PASSWORD` 读取配置，请避免将密码写进命令历史。重复部署复用原配置。密码以 scrypt 摘要存储，launchd 的 plist 不含密码。
 
 脚本会安装锁文件指定的依赖，校验并准备 Sparkle 工具，编译前端，检查服务入口，注册 launchd，启动服务并检查首页、会话接口和监听进程。关闭 SSH 或终端不影响后台服务。
 

@@ -53,7 +53,7 @@ if [[ "$action" == password || ( "$action" == install && ! -f "$base/config.json
     export HUB_PUBLIC_URL
   fi
   if [[ -z "${HUB_ADMIN_PASSWORD:-}" ]]; then
-    read -rs 'HUB_ADMIN_PASSWORD?设置 admin 密码（至少 12 个字符）：'
+    read -rs 'HUB_ADMIN_PASSWORD?设置 admin 密码（至少 6 个字符）：'
     print
     read -rs 'confirmation?请再输入一次：'
     print
