@@ -9,8 +9,9 @@ if [[ "$OSTYPE" != darwin* || "$EUID" == 0 ]]; then
 fi
 action=${1:-install}
 case "$action" in
+  switch-agent|switch-daemon) exec /bin/zsh scripts/switch-mode.sh "${action#switch-}" ;;
   install|update|rollback|start|stop|restart|status|check|password) ;;
-  *) print -u2 '用法：./deploy.sh [install [--agent]|update|rollback|start|stop|restart|status|check|password]'; exit 1 ;;
+  *) print -u2 '用法：./deploy.sh [install [--agent]|update|rollback|start|stop|restart|status|check|password|switch-agent|switch-daemon]'; exit 1 ;;
 esac
 if (( $# > 1 )) && [[ "$action" != install || "$2" != --agent || $# != 2 ]]; then
   print -u2 "只有首次 install 支持 --agent"
