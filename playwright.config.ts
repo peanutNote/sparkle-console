@@ -4,6 +4,7 @@ import { defineConfig } from "@playwright/test";
 const password = (process.env.HUB_E2E_PASSWORD ??= randomUUID());
 const baseURL = "http://127.0.0.1:5194";
 export default defineConfig({
+  testIgnore: "scripts/lifecycle.test.mjs",
   webServer: [
     {
       command: "npm run preview -- --port 5194 --strictPort",
@@ -11,7 +12,7 @@ export default defineConfig({
       url: baseURL,
     },
     {
-      command: "node serve.mjs",
+      command: "node scripts/test-publish.mjs",
       env: { HUB_TEST_MODE: "1", HUB_ADMIN_PASSWORD: password },
       url: "http://127.0.0.1:5195",
     },

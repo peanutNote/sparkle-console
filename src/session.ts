@@ -6,6 +6,7 @@ export async function request(path: string, body?: unknown) {
       ? { cache: "no-store" }
       : {
           method: "POST",
+          redirect: "error",
           headers: { "Content-Type": "application/json" },
           body: JSON.stringify(body),
         },
@@ -33,7 +34,32 @@ export async function request(path: string, body?: unknown) {
   }
   return response.json();
 }
+export type Task = {
+  id: string;
+  uid: string;
+  status: string;
+  events: string[];
+  notes: string;
+  channel: string;
+  mode: string;
+  meta?: { v: string; b: string; arch: string; min: string; sparkle: string };
+  proof?: { size: number; sha256: string };
+  error?: string;
+  notaryId?: string;
+  created: number;
+};
 export type Workspace = {
+  jobs?: Task[];
+  devices?: {
+    id: string;
+    uid: string;
+    code: string;
+    status: string;
+    name: string;
+    deadline: number;
+  }[];
+  profile?: string;
+  tools?: boolean;
   live?: boolean;
   local?: string;
   counts?: import("./data").Counts;

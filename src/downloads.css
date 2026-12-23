@@ -1,0 +1,130 @@
+.downloads {
+  min-height: 100dvh;
+  min-width: 860px;
+  background:
+    radial-gradient(ellipse 85% 420px at 25% 0%, var(--tint), transparent),
+    var(--canvas);
+}
+.download-bar {
+  background: var(--paper);
+  border-bottom: 1px solid var(--edge);
+}
+.download-bar .head,
+.downloads main {
+  width: min(1080px, 92%);
+  margin: auto;
+}
+.download-bar .brand {
+  height: 74px;
+  padding: 0;
+}
+.catalog-heading {
+  margin: 54px 0 26px;
+  align-items: flex-end;
+}
+.catalog-heading h1 {
+  font-size: 32px;
+  letter-spacing: -0.8px;
+  font-weight: 800;
+}
+.catalog-heading p {
+  margin: 6px 0 0;
+}
+.channels {
+  display: flex;
+  gap: 4px;
+  padding: 4px;
+  border: 1px solid var(--edge);
+  border-radius: var(--radius-lg);
+  background: var(--paper);
+}
+.channels button {
+  color: var(--sub);
+  height: 32px;
+}
+.channels [aria-pressed="true"] {
+  background: var(--on);
+  color: var(--paper);
+}
+.catalog {
+  background: var(--paper);
+  border: 1px solid var(--edge);
+  border-radius: var(--radius-xl);
+  box-shadow: var(--card-shadow);
+  overflow: hidden;
+}
+.catalog li,
+.catalog .columns {
+  display: grid;
+  grid-template-columns: minmax(0, 1.5fr) minmax(174px, 1fr) 118px 108px 92px;
+  gap: 16px;
+  padding: 22px 28px;
+  align-items: center;
+  color: var(--sub);
+  overflow-wrap: anywhere;
+}
+.catalog li {
+  border-top: 1px solid var(--edge);
+}
+.catalog .columns {
+  background: var(--sidebar);
+  font-size: 13px;
+  padding-block: 14px;
+}
+.catalog .product {
+  display: flex;
+  align-items: center;
+  gap: 16px;
+}
+.catalog h2 {
+  color: var(--ink);
+  font-size: 18px;
+  margin-bottom: 4px;
+  display: block;
+}
+.catalog .appicon,
+.catalog img {
+  flex: none;
+  width: 52px;
+  height: 52px;
+  border-radius: var(--radius-xl);
+  display: grid;
+  place-items: center;
+}
+.catalog time {
+  text-align: left;
+  font-size: 14px;
+  color: var(--sub);
+}
+.catalog small {
+  margin-top: 4px;
+  font-size: 13px;
+}
+.beta-tag {
+  color: var(--warn);
+  background: var(--warn-bg);
+  border-radius: 5px;
+  padding: 1px 6px;
+  margin-left: 4px;
+  font-size: 12px;
+}
+.catalog-empty {
+  display: grid;
+  justify-items: center;
+  text-align: center;
+  padding: 76px 24px 88px;
+}
+.catalog-empty p {
+  margin: 4px 0 22px;
+}
+.empty-art {
+  display: grid;
+  place-items: center;
+  height: 84px;
+  width: 84px;
+  border-radius: 26px;
+  background: linear-gradient(140deg, var(--wash), var(--tint));
+  color: var(--on);
+  margin-bottom: 21px;
+  transform: rotate(-6deg);
+}

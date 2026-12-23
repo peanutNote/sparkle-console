@@ -354,3 +354,22 @@ main > .content {
   padding: 0;
   overflow: hidden;
 }
+.task {
+  padding-block: 16px;
+  border-bottom: 1px solid var(--edge);
+  overflow-wrap: anywhere;
+}
+.task summary {
+  cursor: pointer;
+}
+.task time {
+  color: var(--muted);
+}
+.modal code {
+  font-size: 12px;
+  user-select: all;
+}
+.modal [data-slot="select-trigger"] {
+  width: 100%;
+  min-width: 0;
+}

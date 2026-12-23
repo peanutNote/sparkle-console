@@ -11,6 +11,7 @@ import { toast } from "sonner";
 import { Button } from "./components/ui/button";
 import { Input } from "./components/ui/input";
 import { Label } from "./components/ui/label";
+import { Downloads } from "./downloads";
 import { Logo } from "./brand";
 import { message, request, type Workspace } from "./session";
 
@@ -166,6 +167,9 @@ function Login({ success }: { success: (expires: number) => Promise<void> }) {
         </div>
       </div>
       <div className="signin">
+        <Button variant="ghost" className="absolute top-6 right-6" asChild>
+          <a href="/downloads">返回下载平台</a>
+        </Button>
         <form
           onSubmit={async (e) => {
             e.preventDefault();
@@ -240,10 +244,12 @@ export function Session({
 }: {
   children: (w: Workspace, logout: () => void) => ReactNode;
 }) {
+  const [admin, enter] = useState(location.pathname === "/admin");
   const [workspace, show] = useState<Workspace | null>(),
     [expires, setExpiry] = useState(0);
   async function load(end: number) {
     const data = await request("workspace");
+    enter(true);
     setExpiry(end);
     show(data);
   }
@@ -252,6 +258,10 @@ export function Session({
       setExpiry(0);
       show(null);
     };
+    if (location.pathname === "/downloads") {
+      show(null);
+      return;
+    }
     window.addEventListener("hub-expired", expire);
     async function start() {
       try {
@@ -293,6 +303,8 @@ export function Session({
       await request("logout", {});
       setExpiry(0);
       show(null);
+      enter(false);
+      history.replaceState(null, "", "/");
       toast.success("已退出登录");
     } catch (e) {
       toast.error(message(e));
@@ -304,5 +316,11 @@ export function Session({
         <LoaderCircle className="animate-spin text-primary" />
       </div>
     );
-  return workspace ? children(workspace, logout) : <Login success={load} />;
+  return workspace ? (
+    children(workspace, logout)
+  ) : admin ? (
+    <Login success={load} />
+  ) : (
+    <Downloads />
+  );
 }

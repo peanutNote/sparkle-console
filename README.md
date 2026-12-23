@@ -1,139 +1,98 @@
 # Sparkle Hub
 
-在电脑浏览器中管理多个 macOS 应用的 Sparkle 2 更新。项目包含 React 管理界面、Node.js 登录服务、工作区存储和 Appcast XML 接口。发布模式从空工作区开始，安装包需提前签名并托管在外部 HTTPS 地址。
+在桌面浏览器里管理多个 macOS 应用。开发 Mac 上的 Agent 接收 `.app` 和更新说明，或从工程构建。远程 Mac 负责检查证书、公证、签署更新包并托管 Appcast。上传完成后需确认才会发布。
 
-## 1. 先选运行模式
+## 启动与停止
 
-| 用途 | 地址 | 启动 | 在另一个终端停止 |
-| --- | --- | --- | --- |
-| 自己添加应用、提供真实 XML | [发布工作区](http://127.0.0.1:5174/) | `npm start` | `npm stop` |
-| 看示例和修改前端 | [演示工作区](http://127.0.0.1:5173/) | `npm run dev` | `npm run stop:demo` |
-| 检查构建后的演示界面 | [构建预览](http://127.0.0.1:4173/) | `npm run preview` | `npm run stop:preview` |
-
-服务默认监听 `0.0.0.0`（全部 IPv4 网卡）。局域网中的其他电脑请将上表的 `127.0.0.1` 替换为服务器的局域网 IP，例如 `http://192.168.1.20:5174/`。不要把 `0.0.0.0` 当作访问地址。测试端口 5194 和 5195 仅监听本机。
-
-请仅在可信网络使用并设置独立密码，HTTP 连接不加密。Vite 开发服务会提供前端源码，使用发布工作区时可关闭演示服务。
-
-关闭网页或退出登录不会停止进程。在启动服务的终端按 **Ctrl+C** 可直接停止。若服务由 Codex 启动，打开 macOS 终端并执行以下命令。
+使用 macOS、Node.js 24.2+、npm、Xcode 命令行工具、Python 3 和已解锁的登录钥匙串。以拥有证书的普通用户在仓库根目录执行。不要以 root 运行。
 
 ```sh
-cd sparkle-console
-npm run status
-npm run stop:demo
-npm run status
-```
-
-只想关闭发布服务时把第三行换成 `npm stop`。状态与停止脚本通过 macOS 的 lsof 和 ps 检查端口、项目目录和启动命令。无法确认归属时不会发送停止信号。停止发布服务后客户端无法再从该地址查询更新或跳转下载。
-
-## 2. 首次安装与启动
-
-使用 Node.js 24 或更高版本及 npm。本机开发时已安装依赖，可直接从构建开始。首次在干净目录安装或依赖锁文件变更时执行 npm ci。
-
-```sh
-cd sparkle-console
-node -v
 npm ci
+npm run setup:sparkle
 npm run build
 npm start
 ```
 
-打开 [发布工作区](http://127.0.0.1:5174/)，确认顶部显示「发布工作区」。用户名为 `admin`，首次使用建议按下方说明设置自己的启动密码。左下角账户菜单可退出。会话有效期为 8 小时，服务重启后需重新登录。日常只需执行 `npm start`。前端源码变更后重新构建并重启，服务端代码变更后重启。
+安装脚本优先复用 SwiftPM 的 Sparkle 2.11.0 缓存，未命中时下载官方压缩包，校验 SHA-256 后仅提取两个命令行工具到 `.hub/bin`。已有受信任工具时可跳过安装并把 `SPARKLE_BIN` 指向含 `generate_keys` 和 `sign_update` 的目录。
 
-可用环境变量 HUB_ADMIN_PASSWORD 设置启动密码，避免直接把密码写到 shell 历史。macOS 默认 zsh 可执行以下命令。
+| 用途 | 地址 | 启动 | 停止 |
+| --- | --- | --- | --- |
+| 发布工作区 | [5174](http://127.0.0.1:5174/) | `npm start` | `npm stop` |
+| 前端演示，含模拟数据 | [5173](http://127.0.0.1:5173/) | `npm run dev` | `npm run stop:demo` |
+| 构建预览，含模拟数据 | [4173](http://127.0.0.1:4173/) | `npm run preview` | `npm run stop:preview` |
+
+`npm run status` 查看进程，也可在启动终端用 Ctrl+C 停止。关闭浏览器不会停止服务。演示模式保留手填发布预览，不会操作钥匙串。发布模式使用独立数据库，不读取旧发布 JSON。前端改动需重新构建，服务端改动需重启。
+
+## 下载平台与管理入口
+
+- 站点首页 `/` 按当前浏览器会话分流。未登录访客进入下载平台，会话有效时直接进入管理平台。管理员会话有效期 8 小时，主动退出或服务重启后失效。
+- `/downloads` 始终打开下载平台。每个应用默认展示未撤回的最高 Build，包含标记为 Beta 的版本。「仅稳定版」按应用选取最高稳定 Build。点击「更新说明」查看发布内容，点击「下载」直接获取 ZIP，沿用现有下载统计。分阶段发布只控制自动更新，手动下载不等待分阶段进度。
+- `/admin` 是管理入口，需要登录。管理页顶栏可以返回下载平台。演示站只展示内置示例，不提供实际安装包。
+- 对外开放下载平台时，需允许访问 `/`、`/downloads`、`/assets/`、`/api/downloads`、`/api/downloads/stable` 和 `/feeds/`。首页还会检查 `/api/session`，访客应收到 401。反向代理请保留这些路径，禁止缓存登录状态、页面和版本列表。公开版本的更新说明请勿包含敏感信息。
+
+## 远程 Mac 一次性配置
+
+1. 在运行服务的账户导入 **Developer ID Application** 及配套私钥，用 `security find-identity -v -p codesigning` 检查。保持钥匙串可解锁，首次使用可能需要在 Mac 上批准访问。确保可以访问 Apple 的证书状态、时间戳和公证服务。
+2. 运行 `xcrun notarytool store-credentials sparkle-hub` 按提示保存公证凭据。用 `xcrun notarytool history --keychain-profile sparkle-hub` 验证。可以通过 `HUB_NOTARY_PROFILE` 改默认名称，也可在每个应用中指定不同名称。平台只存名称。
+3. **创建第一个应用之前**，准备开发 Mac 和客户端都能访问的固定 HTTPS 域名。在发布机配置反向代理，将整个站点转到 `127.0.0.1:5174`，保留原始 Host、Origin 和 Authorization，允许至少 512 MiB 请求体，关闭更新源和安装包缓存。建议通过防火墙仅允许代理访问 5174，限制管理端和 Agent 接口的来源，公网只开放所需的下载平台路径。请勿将演示服务暴露到公网。
+4. 在 zsh 中设置环境变量再启动，以下域名需替换。服务不会自动加载 .env 文件。长期运行时给启动服务的同一用户配置这些变量。
 
 ```zsh
-read -rs 'HUB_ADMIN_PASSWORD?输入本次运行的管理员密码：'
-echo
-HUB_ADMIN_PASSWORD="$HUB_ADMIN_PASSWORD" npm start
+export HUB_PUBLIC_URL=https://updates.example.com
+read -rs 'HUB_ADMIN_PASSWORD?设置管理员密码：'
+export HUB_ADMIN_PASSWORD
+npm start
 ```
 
-该设置随进程生效，未传环境变量且无已导出的同名变量时会回到默认密码。请勿将默认账户、管理界面或开发服务器暴露到公网。独立复制 dist 只能得到页面，缺少登录和发布接口。
+服务监听 `0.0.0.0`。发布工作区用户名为 `admin`。未配置密码时默认 `techwolf` 仅允许回环地址管理，默认更新源是本机地址，适合本机试用。配置远程地址必须同时设置独立密码。域名只填 HTTPS 根地址，后续更改会导致已有客户端配置不匹配。单个数据目录只运行一个发布进程。
 
-![登录页](login.png)
+## 新建应用和下载 Skill
 
-## 3. 从第一个应用到发布
+1. 进入「应用管理 → 添加应用」，填写名称与 Bundle ID。选择发布 Mac 钥匙串中的签名身份。没有候选证书时无法提交。保存时检查证书链、吊销状态和试签。默认采用服务端签名、稳定版、全量发布。
+2. 在「应用详情」复制 `SUFeedURL` 与 `SUPublicEDKey`，写入应用构建配置或 Info.plist。集成 Sparkle 2 后重新构建。已签名的 .app 请从源码修改再构建。首次安装另行分发。每个应用使用独立的发布机钥匙串账户，默认自动生成 Sparkle 私钥，也可在创建时导入已有私钥。
+3. 选择「下载 Skill」，核对应用、开发设备名、项目目录。已有产物时沿用默认值即可。支持自动识别、Xcode、Tauri、Electron、自定义构建命令，可填写 Scheme、架构和产物路径。选择自定义命令或指定说明文件后必须补齐相应内容。不要在命令中加入凭据。
+4. 将 ZIP 解压到本机 `~/.codex/skills/` 或 `~/.claude/skills/`，保持 `sparkle-release-…/SKILL.md` 这一层。也可用 CC Switch 导入技能目录并启用。重新加载 Agent。开发机需有 Node.js 24+ 和 Swift 命令行工具。
+5. 告诉 Agent「用这个应用的发布技能上传 /路径/产品.app 和 /路径/更新说明.md，先不要发布」。首次配对在「平台设置 → 设备授权」核对应用、设备与授权码后批准。10 分钟内有效，成功后令牌存入开发机钥匙串。平台可撤销。更换设备时独立配对，勿共享令牌。
 
-1. 在「应用管理」点击「添加应用」，输入名称与真实 Bundle ID。例子使用 `com.example.reader`。成功后进入「Appcast 源」即可复制对应地址。尚无版本时 XML 内没有 item。
-2. 发布服务启动时优先选择非隧道网卡的私有 IPv4 地址生成默认更新源，无匹配时回退本机地址。更换网络后请重启并核对「平台设置」。长期发布建议使用固定 HTTPS 域名。已发布客户端仍然会访问它原来的地址，请保留旧路径或为其设置代理。
-3. 用可信构建环境生成最终 ZIP 或 DMG，完成代码签名、公证和 Sparkle 签名。将完全相同的文件放在长期有效的 HTTPS 地址。不要把签名私钥交给这个网站。
-4. 在「应用管理」点击对应应用或行末菜单，选择「发布新版本」。核对目标应用、版本号、Build、渠道和策略，填写下表参数。点「预览发布」检查单条 XML。点「确认发布」后，该应用的完整更新源立即变化。
-5. 在「Appcast 源」复制地址并从客户端所在网络回读。使用独立测试应用验证更新发现、下载安装、重启和版本回读。真实客户端还未验证前不要把演示产物用于实际用户。
+## 从已有应用导入 Sparkle 私钥
 
-| 表单字段 | 来源与约束 |
-| --- | --- |
-| 版本号 | CFBundleShortVersionString，例如 1.2.0 |
-| Build 号 | CFBundleVersion，支持正整数和点分数字。按数字分段比较，1.10 大于 1.9，1 与 1.0 同序。当前平台要求同一应用跨渠道递增，已撤回的 Build 也不能复用 |
-| 发布渠道 | 默认稳定版省略 channel。Beta 条目使用 beta，客户端需要允许该渠道。渠道不提供下载鉴权 |
-| 发布策略 | 全量、分阶段或关键更新。分阶段按 7 组、每组间隔 24 小时。手动检查和关键更新跳过分组 |
-| 最低系统 | 例如 12.0，按安装包实际要求填写 |
-| 文件大小 | 最终安装包字节数，取自 sign_update 输出的 length |
-| 安装包 HTTPS 地址 | 由外部文件服务托管，可直接下载，无需登录。不要填本平台的下载跳转地址 |
-| EdDSA 签名 | 填写 sign_update 输出的 sparkle:edSignature 属性值，去掉引号。服务端检查 Base64 格式与长度，不验证远端文件内容 |
-| 更新说明 | 纯文本，生成 XML 时自动转义 |
+1. 使用配置了 `HUB_PUBLIC_URL` 的 HTTPS 管理地址，或在发布机访问 `http://127.0.0.1:5174/admin`。远程代理应保留 Host、Origin，不记录或缓存请求正文。仅使用可信的浏览器和发布机。
+2. 在「应用管理 → 添加应用」选择有效的 Developer ID Application。将「Sparkle 更新签名密钥」切换为「导入已有私钥」，从浏览器所在的电脑选择一个 Ed25519 PKCS#8 PEM 文件（不超过 8 KiB）。加密 PEM 需要输入密码。此处不接受开发者证书、P12、OpenSSH 或 Sparkle 导出的纯 Base64 文件。
+3. 建议把旧版应用 Info.plist 中的 `SUPublicEDKey` 填入可选公钥栏。可运行 `plutil -extract SUPublicEDKey raw "/路径/产品.app/Contents/Info.plist"` 读取。若不匹配，平台拒绝创建。省略此项时只能验证导入前后公钥一致。
+4. 提交后发布服务在内存中解析 PEM，通过标准输入交给 Sparkle 工具，写入发布机当前用户的钥匙串并回读公钥。平台不将 PEM 和密码保存到 SQLite、日志或 Skill。首次签名时 macOS 可能要求允许 sign_update 访问钥匙串。请在应用详情核对密钥来源、公钥与更新源。
 
-在已配置 Sparkle 签名密钥的 Mac 上，使用项目对应版本的命令行工具处理最终包。以下路径为示例。
+仅在创建时支持导入，已有应用没有直接替换入口。保留旧更新地址的访问路径，使用旧客户端验证一次完整更新后再切换服务。请独立保管原始私钥备份，删除应用会移除导入到该应用专属账户的钥匙串副本。
+
+## 发布流程
+
+开发机可以直接使用解压后技能目录里的命令。每条命令都在该目录执行。上传返回任务 ID，将下面的 TASK_ID 替换为实际值。
 
 ```sh
-/path/to/Sparkle/bin/sign_update /path/to/Reader.zip
+node scripts/release.mjs pair
+node scripts/release.mjs info
+node scripts/release.mjs upload "/路径/产品.app" "/路径/更新说明.md"
+node scripts/release.mjs status TASK_ID
+# 核对版本、摘要、说明和渠道，明确同意后执行
+node scripts/release.mjs publish TASK_ID --confirm
 ```
 
-客户端 Info.plist 的 SUFeedURL 指向此应用的完整 Appcast URL，SUPublicEDKey 对应构建环境所用密钥。详情见 [Sparkle 发布文档](https://sparkle-project.org/documentation/publishing/) 和 [客户端接入指南](https://sparkle-project.org/documentation/)。
+- 平台校验上传 ZIP（最多 512 MiB，解压最多 2 GiB）中单个顶层应用的 Bundle ID、更新源、公钥、Sparkle 2 框架、主程序、版本、架构与最低系统。需要点分数字版本，Build 必须高于该应用全部历史 Build，包括 Beta 和撤回版本。当前不支持要求全量 Appcast 签名的客户端。
+- 服务端签名适用于普通应用。含描述文件、插件、扩展或独立 Entitlements 的工程请在「发布配置」选择客户端签名，在开发机用绑定证书签名并保留权限。发布机仍会核对签名和证书指纹。公证失败可根据任务中公证 ID 执行 `xcrun notarytool log 公证ID --keychain-profile sparkle-hub`。
+- 发布机完成公证、装订、Gatekeeper 检查、重新打包、EdDSA 签名及验签后进入「待发布」。在「发布任务」展开记录确认，或通过 Agent 确认。发布前重新验签、核对摘要和证书。Agent 会回读更新源，若回读失败请先核对网站与代理。处理中重启服务会中断任务，需要重新上传。
+- 可用 `--beta` 或 `--stable` 覆盖渠道。Beta 客户端要明确允许 beta 渠道。用 `--full`、`--phased` 或 `--critical` 选择全量、按 86400 秒阶段间隔或关键更新。客户端根据 Sparkle 配置执行。Git 说明模式用 `--commit=完整哈希` 记录基线。
+- 平台启动及每 24 小时检查身份，临期 30 天和 7 天提示。证书删除、失效、吊销检查失败或私钥不可用时无法完成新发布。在「应用详情 → 发布配置」重新绑定后重新上传。已发布版本仍可下载。
+- 下载统计按 UTC 汇总近 30 天从首字节开始的 GET 请求，含重试。「版本详情 → 撤回版本」从更新源移除该版本并停止其下载，保留记录和文件。已安装客户端不会自动降级。
 
-## 4. 回读、统计及撤回
+## 删除应用和数据边界
 
-将示例 ID 和 Build 换成自己的值。下面两条命令都不需要登录。第二条使用 HEAD 检查跳转目标，不下载文件也不增加请求计数。
+进入「应用管理 → 应用详情 → 删除应用」，输入完整且大小写一致的 Bundle ID，确认永久删除。正在处理的应用需等任务完成。确认后立即停用更新源与 Agent 接口，移除该应用的专属钥匙串密钥和整个产物目录，再级联删除配置、版本、任务、日志、配对、授权和计数。清理中断时应用保持停用，解锁钥匙串或修复文件权限后再次删除。
 
-```sh
-curl -fsS http://127.0.0.1:5174/feeds/com.example.reader/appcast.xml
-curl -I http://127.0.0.1:5174/feeds/com.example.reader/download/1.0.1
-```
+**删除不可恢复。** 重建同名应用时默认生成新密钥，如需沿用原密钥应在创建时导入原始 PEM。其他应用、共享 Developer ID 证书和公证凭据不受影响。平台无法擦除已分发的 Skill、客户端安装包、开发机本地文件、Apple 公证记录及外部备份。旧令牌已失效，可在原技能目录执行 `node scripts/release.mjs forget` 清除本机凭据。
 
-- 第一个地址返回当前应用所有未撤回版本。未知应用返回 404。
-- 第二个地址返回 302 和安装包的 Location。下载统计按 UTC 日期汇总最近 30 天 GET 跳转次数，包含重试。刷新工作台查看变化。跳转不等于下载成功、安装成功或独立设备。
-- 在「版本管理」打开版本，点击「撤回版本」并确认。撤回后条目从 XML 消失，原跳转地址返回 404，历史与操作日志保留。外部文件、已缓存内容及已安装的应用不变。已升级的设备需要更高 Build 的修复版。
-- 其他窗口先提交时会提示修订冲突。刷新后检查最新状态再提交。
+数据库在 `.hub/hub.sqlite`，所有上传、解包、公证和成品文件位于 `.hub/artifacts/<应用 UUID>/`，保留至删除应用。请监控容量。停服后加密备份数据目录并独立保护钥匙串。仅恢复 SQLite 无法恢复签名能力。不要把 .hub 放入版本管理或静态站点。
 
-## 5. 让其他 Mac 访问更新源
+## 验证与开发
 
-仅本机验证可跳过。本项目没有自动配置域名、TLS 或开机启动。要对其他设备提供更新，请将发布服务放在稳定运行的主机，并在同一主机配置 HTTPS 反向代理。建议仅公开 /feeds/。下例放到专用于更新的 Nginx HTTPS server 块内。
+执行 `npm run build` 后运行 `npm test`。测试使用隔离临时目录、回环端口 5194 和 5195、Chrome、临时密钥与模拟的发布机接口。覆盖登录、演示流程、证书失效、配对、签名错误、更新源、统计、撤回、删除隔离和重试。真实证书、公证、代理和客户端升级仍需在目标环境联调。
 
-```nginx
-location /feeds/ {
-    proxy_pass http://127.0.0.1:5174;
-    proxy_cache off;
-}
-location / {
-    return 404;
-}
-```
-
-在「平台设置」填入类似 `https://updates.example.com/feeds` 的基础地址。实际 URL 为 `https://updates.example.com/feeds/com.example.reader/appcast.xml`。该设置只改变生成的地址，不会搭建代理或更改客户端。对外开放前验证 HTTPS、DNS、重定向、签名及客户端许可。Beta 条目同样可被读取，不要放入私密包地址。
-
-## 6. 数据、备份与边界
-
-| 路径 | 内容 |
-| --- | --- |
-| `.hub/published.json` | 发布应用、版本、基础地址、日志、下载请求统计 |
-| `.hub/state.json` | 演示模式与构建预览共用的示例工作区 |
-| `dist/` | 前端构建产物，可重新生成 |
-
-数据文件在首次保存后创建。备份前停止相应服务，复制整个 .hub 目录并妥善保存。恢复前保留当前数据的独立备份，停止服务后恢复文件再启动。更新包由外部存储单独备份。旧浏览器的 localStorage 记录仅支持在演示模式首次保存前导入。不要让演示和预览同时编辑同一文件。
-
-本版适合本机或小规模单管理员使用，采用单进程 JSON 持久化。尚无安装包上传托管、远端文件验签、多人审批、CDN 刷新或安装结果回传。工作区变更请求上限为 200 万字符。有大量历史记录或高并发下载时应先迁移到数据库和独立统计服务。
-
-## 7. 开发与测试
-
-```sh
-npm run build
-npm test
-```
-
-测试使用已安装的 Chrome，自动启动 5194 和 5195 两个隔离服务，使用内存数据。覆盖登录、会话失效、桌面布局、局部筛选、发布、撤回、版本比较、更新源及跳转。测试签名仅用于格式校验。
-
-- [工作台界面](src/hub.tsx) 与 [设计规范](design-system/sparkle-hub/MASTER.md)
-- [登录与存储](server.mjs)、[发布规则](publish.mjs)、[独立服务](serve.mjs)
-- [XML 与版本比较](src/data.ts)、[服务管理脚本](scripts/service.mjs)
-
-下图来自演示环境，发布工作区没有预置应用或虚构统计。
-
-![演示总览](overview.png)
+参考 [Sparkle 发布文档](https://sparkle-project.org/documentation/publishing/)、[Sparkle 工具版本清单](https://github.com/sparkle-project/Sparkle/blob/2.11.0/Package.swift) 和 [Apple 公证工作流](https://developer.apple.com/documentation/security/customizing-the-notarization-workflow)。

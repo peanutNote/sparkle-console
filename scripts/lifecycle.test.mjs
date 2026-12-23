@@ -1,0 +1,225 @@
+import test from "node:test";
+import assert from "node:assert/strict";
+import { Readable } from "node:stream";
+import {
+  mkdtempSync,
+  existsSync,
+  writeFileSync,
+  readFileSync,
+  mkdirSync,
+  symlinkSync,
+} from "node:fs";
+import { tmpdir } from "node:os";
+import { join } from "node:path";
+import { execFileSync } from "node:child_process";
+import { createHub } from "../publish.mjs";
+import { zipSync, strToU8 } from "fflate";
+
+test("证书失效阻止创建、上传准备及最终发布，删除中断可恢复且只影响目标应用", async () => {
+  const folder = mkdtempSync(join(tmpdir(), "hub-lifecycle-"));
+  const accounts = new Set();
+  let valid = false,
+    locked = false;
+  const mac = {
+    tools: true,
+    async certificate(hash) {
+      if (!valid) throw Error("证书失效");
+      return { hash };
+    },
+    async createKey(account) {
+      accounts.add(account);
+      return "public";
+    },
+    async dropKey(account) {
+      if (locked) throw Error("钥匙串锁定");
+      accounts.delete(account);
+    },
+    inspect() {
+      return { meta: { b: "1", v: "1.0" } };
+    },
+    proof() {
+      return { size: 4, sha256: "test" };
+    },
+    processApp(dir) {
+      writeFileSync(join(dir, "release.zip"), "test");
+      return mac.proof();
+    },
+  };
+  const origin = "http://127.0.0.1:5195";
+  const hub = createHub({ folder, origin, mac });
+  const config = {
+    name: "One",
+    id: "org.test.one",
+    hash: "test",
+    profile: "default",
+    mode: "全量发布",
+    channel: "stable",
+    signing: "server",
+  };
+  await assert.rejects(hub.admin("create", config), /证书失效/);
+  assert.equal(hub.snapshot().state.apps.length, 0);
+  valid = true;
+  const { uid } = await hub.admin("create", config);
+  const other = await hub.admin("create", {
+    ...config,
+    name: "Two",
+    id: "org.test.two",
+  });
+  const agent = (action, b, token) => {
+    const zip = action.startsWith("upload/");
+    const req = Readable.from([Buffer.from(zip ? "test" : JSON.stringify(b))]);
+    req.method = "POST";
+    req.headers = {
+      "content-type": zip ? "application/zip" : "application/json",
+      "content-length": "4",
+      authorization: "Bearer " + token,
+    };
+    return hub.agent(req, "/agent/" + uid + "/" + action);
+  };
+  const { secret, code } = await agent("pair", { name: "Mac" });
+  const device = hub.snapshot().devices[0].id;
+  await hub.admin("approve", { uid, device, code });
+  const { token } = await agent("claim", { secret });
+  valid = false;
+  await assert.rejects(agent("prepare", { notes: "new" }, token), /证书失效/);
+  valid = true;
+  const { id } = await agent("prepare", { notes: "new" }, token);
+  await agent("upload/" + id, {}, token);
+  await new Promise((r) => setImmediate(r));
+  assert.equal(hub.snapshot().jobs[0].status, "待发布");
+  valid = false;
+  await assert.rejects(
+    agent("publish", { job: id, confirm: true }, token),
+    /证书失效/,
+  );
+  assert.equal(hub.snapshot().state.items.length, 0);
+  await hub.admin("revoke", { uid, device });
+  await assert.rejects(agent("info", {}, token), /未授权/);
+  const removal = { uid, confirm: config.id };
+  const path = join(folder, "artifacts", uid);
+  locked = true;
+  await assert.rejects(hub.admin("delete", removal), /钥匙串锁定/);
+  assert.equal(existsSync(join(path, id, "input.zip")), true);
+  assert.equal(
+    hub.snapshot().state.apps.find((x) => x.uid === uid).deleting,
+    true,
+  );
+  await assert.rejects(agent("pair", { name: "Mac" }), /清理/);
+  locked = false;
+  await hub.admin("delete", removal);
+  assert.equal(existsSync(path), false);
+  assert.equal(existsSync(join(folder, "artifacts", other.uid)), true);
+  assert.deepEqual([...accounts], ["sparkle-hub-" + other.uid]);
+  assert.equal(hub.snapshot().jobs.length, 0);
+});
+test("ditto 打包保留框架内部链接，拒绝目录穿越", () => {
+  const folder = mkdtempSync(join(tmpdir(), "hub-archive-"));
+  const app = join(folder, "Demo.app"),
+    contents = join(app, "Contents");
+  mkdirSync(join(contents, "Versions", "A"), { recursive: true });
+  writeFileSync(join(contents, "Info.plist"), "test");
+  writeFileSync(join(contents, "Versions/A/code"), "ok");
+  symlinkSync("A", join(contents, "Versions/Current"));
+  const archive = join(folder, "input.zip");
+  execFileSync("/usr/bin/ditto", [
+    "-c",
+    "-k",
+    "--norsrc",
+    "--keepParent",
+    app,
+    archive,
+  ]);
+  const unpack = (dest) =>
+    execFileSync(
+      "/usr/bin/python3",
+      ["-I", "release/unpack.py", archive, join(folder, dest), "100000"],
+      { stdio: "pipe" },
+    );
+  unpack("expanded");
+  assert.equal(
+    readFileSync(
+      join(folder, "expanded/Demo.app/Contents/Versions/Current/code"),
+      "utf8",
+    ),
+    "ok",
+  );
+  writeFileSync(archive, zipSync({ "Demo.app/../outside": strToU8("bad") }));
+  assert.throws(() => unpack("invalid"), /无效 ZIP 路径/);
+});
+
+import { generateKeyPairSync, sign, verify } from "node:crypto";
+import { parsePem } from "../release/pem.ts";
+
+test("PEM 兼容 OpenSSL PKCS#8，拒绝错误算法、密码和多把私钥", () => {
+  const { privateKey, publicKey } = generateKeyPairSync("ed25519");
+  const pem = privateKey.export({ type: "pkcs8", format: "pem" });
+  const pub = publicKey
+    .export({ type: "spki", format: "der" })
+    .subarray(-32)
+    .toString("base64");
+  const material = parsePem(pem.replaceAll("\n", "\r\n"), "", pub);
+  const bytes = Buffer.from("test");
+  assert.ok(verify(null, bytes, publicKey, sign(null, bytes, material.key)));
+  assert.equal(material.publicKey, pub);
+  const encrypted = privateKey.export({
+    type: "pkcs8",
+    format: "pem",
+    cipher: "aes-256-cbc",
+    passphrase: "test",
+  });
+  assert.throws(() => parsePem(encrypted, "wrong"), /无法解密/);
+  assert.throws(() => parsePem(pem + pem), /PKCS/);
+  assert.throws(
+    () =>
+      parsePem(
+        generateKeyPairSync("x25519").privateKey.export({
+          format: "pem",
+          type: "pkcs8",
+        }),
+      ),
+    /仅支持 Ed25519/,
+  );
+});
+
+test("导入中断会清理本次资源，可重试，数据库不保存 PEM", async () => {
+  const folder = mkdtempSync(join(tmpdir(), "hub-import-"));
+  let dropped,
+    fail = true;
+  const mac = {
+    tools: true,
+    certificate: () => ({ hash: "test" }),
+    createKey(account, material) {
+      if (fail) throw Error("导入中断");
+      return material.publicKey;
+    },
+    dropKey(account) {
+      dropped = account;
+    },
+  };
+  const hub = createHub({ folder, origin: "http://127.0.0.1:5195", mac });
+  const pem = generateKeyPairSync("ed25519").privateKey.export({
+    format: "pem",
+    type: "pkcs8",
+  });
+  const cfg = {
+    keySource: "pem",
+    pem,
+    profile: "default",
+    signing: "server",
+    channel: "stable",
+    mode: "全量发布",
+    name: "PEM",
+    id: "org.test.pem",
+  };
+  await assert.rejects(hub.admin("create", cfg), /导入中断/);
+  assert.match(dropped, /^sparkle-hub-/);
+  assert.equal(hub.snapshot().state.apps.length, 0);
+  fail = false;
+  const { uid } = await hub.admin("create", cfg);
+  assert.notEqual("sparkle-hub-" + uid, dropped);
+  assert.equal(hub.snapshot().state.apps[0].key, parsePem(pem).publicKey);
+  assert.equal(
+    readFileSync(join(folder, "hub.sqlite")).includes(pem.split("\n")[1]),
+    false,
+  );
+});

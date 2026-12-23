@@ -1,4 +1,12 @@
-import { useState, useRef } from "react";
+import {
+  ConfigForm,
+  Details,
+  DeleteForm,
+  SkillForm,
+  Operations,
+  risk,
+} from "./management";
+import { useState, useRef, useEffect } from "react";
 
 import { toast } from "sonner";
 import { Logo } from "./brand";
@@ -77,6 +85,7 @@ const pages = [
   "Appcast 源",
   "操作日志",
   "平台设置",
+  "发布任务",
 ];
 const icons = [
   LayoutDashboard,
@@ -86,6 +95,7 @@ const icons = [
   Rss,
   History,
   Settings,
+  History,
 ];
 const storage = "sparkle-hub-1";
 const channels = ["全部渠道", "稳定版", "Beta 版"];
@@ -102,7 +112,10 @@ export default function Hub({
   workspace: Workspace;
   logout: () => void;
 }) {
-  const { live, counts, local } = workspace;
+  const [ws, setWs] = useState(workspace);
+  const { live, counts } = ws;
+  const [pending, wait] = useState(false);
+  const seq = useRef(0);
   const [db, save] = useState<State>(workspace.state ?? initial);
   const [revision, revise] = useState(workspace.revision);
   const saving = useRef(false);
@@ -123,13 +136,105 @@ export default function Hub({
     [query, search] = useState(""),
     [read, seen] = useState(false),
     [error, setError] = useState("");
+  async function reload() {
+    const n = ++seq.current;
+    const fresh: Workspace = await request("workspace");
+    if (n !== seq.current || !fresh.state) return;
+    setWs(fresh);
+    save(fresh.state);
+  }
+  useEffect(() => {
+    if (!live) return;
+    const timer = setInterval(() => {
+      if (!document.hidden && !saving.current) reload().catch(() => {});
+    }, 4000);
+    return () => clearInterval(timer);
+  }, [live]);
+  useEffect(() => {
+    if (id && !apps.some((a) => a.id === id)) {
+      open("");
+      pick(apps[0]?.id ?? "");
+    }
+  }, [apps, id]);
+  async function run(
+    path: string,
+    data: Record<string, unknown>,
+    success: string,
+  ) {
+    if (saving.current) return;
+    if (!live && path === "delete") {
+      const rest = apps.filter((x) => x.id !== id);
+      if (
+        await update(
+          {
+            apps: rest,
+            items: items.filter((x) => x.id !== id),
+            logs: logs.filter((l) => {
+              const action = l.slice(l.indexOf(" · ") + 3);
+              return (
+                action !== "已添加 " + current.name &&
+                !["已发布 ", "发布 ", "已撤回 "].some(
+                  (prefix) =>
+                    action.startsWith(prefix + current.name + " ") &&
+                    items.some(
+                      (r) =>
+                        r.id === id &&
+                        action === prefix + current.name + " " + r.v,
+                    ),
+                )
+              );
+            }),
+          },
+          success,
+        )
+      )
+        pick(rest[0]?.id ?? "");
+      return;
+    }
+    saving.current = true;
+    wait(true);
+    fail("");
+    let created = false;
+    try {
+      const result = await request(path, data);
+      if (path === "skill") {
+        const link = document.createElement("a");
+        link.download = result.filename;
+        link.href = URL.createObjectURL(
+          new Blob(
+            [Uint8Array.from(atob(result.data), (c) => c.charCodeAt(0))],
+            { type: "application/zip" },
+          ),
+        );
+        link.click();
+        setTimeout(() => URL.revokeObjectURL(link.href), 10000);
+      }
+      open("");
+      toast.success(success);
+      created = path === "create";
+    } catch (e) {
+      fail(message(e));
+    } finally {
+      try {
+        await reload();
+        if (created) {
+          pick(String(data.id));
+          open("应用详情");
+        }
+      } catch {
+        toast.warning("请刷新以获取最新状态");
+      }
+      saving.current = false;
+      wait(false);
+    }
+  }
   function fail(text: string) {
     setError(text);
     if (text) toast.error(text);
   }
   const app = (key: string) => apps.find((a) => a.id === key)!;
-  const current = app(id),
-    url = (a: AppInfo) => host + "/" + a.id + "/appcast.xml";
+  const current = app(id) ?? apps[0],
+    url = (a: AppInfo) => a.feed ?? host + "/" + a.id + "/appcast.xml";
   const active = items.filter((r) => !r.off),
     latest = (a: AppInfo) => active.find((r) => r.id === a.id);
   const match = (a: AppInfo) =>
@@ -150,7 +255,7 @@ export default function Hub({
     if (r) show(r);
     fail("");
     if (m === "撤回版本") toast.warning("撤回不会让已安装的客户端降级");
-    open(m);
+    open(live && m === "发布新版本" ? "下载 Skill" : m);
   }
   async function update(change: Partial<State>, action: string) {
     if (saving.current) return false;
@@ -247,10 +352,17 @@ export default function Hub({
         className="identity"
         onClick={() => launch("应用详情", a.id)}
       >
-        <Icon i={a.icon} />
+        {a.image ? (
+          <img width="36" alt="" src={a.image} />
+        ) : (
+          <Icon i={a.icon} />
+        )}
         <span>
           <strong>{a.name}</strong>
-          <small>{a.id}</small>
+          <small>
+            {a.id}
+            {risk(a) && <span className="text-destructive"> · {risk(a)}</span>}
+          </small>
         </span>
       </Button>
     );
@@ -277,7 +389,13 @@ export default function Hub({
       </div>
     );
   }
-  const xml = current ? feed(current, items, live ? host : undefined) : "";
+  const xml = current
+    ? feed(
+        current,
+        items,
+        live ? current.feed?.split("/" + current.id + "/")[0] : undefined,
+      )
+    : "";
 
   const [scope, scopeSet] = useState("全部应用");
   const scoped = apps.find((a) => a.name === scope)?.icon ?? -1;
@@ -304,7 +422,7 @@ export default function Hub({
         <aside>
           <Logo />
           <nav>
-            {pages.map((p, i) => {
+            {pages.slice(0, live ? 8 : 7).map((p, i) => {
               const I = icons[i];
               return (
                 <div key={p}>
@@ -367,9 +485,13 @@ export default function Hub({
             <span>工作台</span>
             <ChevronRight size={15} />
             <strong>{pages[page]}</strong>
-            <Chip variant="secondary" className="ml-auto">
-              {live ? "发布工作区" : "演示环境"}
-            </Chip>
+            <Button className="ml-auto" variant="ghost" asChild>
+              <a href="/downloads">
+                <Download />
+                下载平台
+              </a>
+            </Button>
+            <Chip variant="secondary">{live ? "发布工作区" : "演示环境"}</Chip>
             <Popover onOpenChange={(v) => v && seen(true)}>
               <PopoverTrigger asChild>
                 <Button
@@ -429,6 +551,21 @@ export default function Hub({
                 />
               ) : null}
             </div>
+            {live && page === 0 && apps.some(risk) && (
+              <Card className="pad">
+                {apps.filter(risk).map((a) => (
+                  <div className="head" key={a.id}>
+                    {a.name} · {risk(a)}
+                    <Button
+                      variant="outline"
+                      onClick={() => launch("应用详情", a.id)}
+                    >
+                      查看应用
+                    </Button>
+                  </div>
+                ))}
+              </Card>
+            )}
             {page === 0 && (
               <>
                 <div className="metrics">
@@ -480,7 +617,7 @@ export default function Hub({
                   {live && (
                     <p>
                       按 UTC
-                      统计下载跳转请求，含重试。刷新页面更新数据，不代表安装成功。
+                      统计下载请求，含重试。刷新页面更新数据，不代表安装成功。
                     </p>
                   )}
                   {apps
@@ -604,6 +741,8 @@ export default function Hub({
                                         "应用详情",
                                         "发布新版本",
                                         "Appcast 预览",
+                                        ...(live ? ["发布配置"] : []),
+                                        "删除应用",
                                       ].map((m) => (
                                         <DropdownMenuItem
                                           key={m}
@@ -627,7 +766,9 @@ export default function Hub({
                   <p className="pad">
                     {apps.length
                       ? "没有匹配的应用"
-                      : "点击「添加应用」，填写名称和 Bundle ID 即可生成首个更新源。"}
+                      : live
+                        ? "添加应用前，请在发布 Mac 配置 Developer ID Application 证书和 Sparkle 工具。"
+                        : "点击「添加应用」，填写名称和 Bundle ID 即可生成首个更新源。"}
                   </p>
                 )}
               </Card>
@@ -653,7 +794,16 @@ export default function Hub({
                 ))}
               </Card>
             )}
-            {page === 6 && (
+            {live && (page === 6 || page === 7) && (
+              <Operations
+                key={page}
+                ws={ws}
+                run={run}
+                pending={pending}
+                tasks={page === 7}
+              />
+            )}
+            {!live && page === 6 && (
               <Card className="pad">
                 <h2>更新源配置</h2>
                 <form
@@ -665,7 +815,7 @@ export default function Hub({
                           new FormData(e.currentTarget).get("host"),
                         ).replace(/\/+$/, ""),
                       },
-                      live ? "已更新发布地址" : "已更新预览域名",
+                      "已更新预览域名",
                     );
                   }}
                 >
@@ -675,18 +825,12 @@ export default function Hub({
                       name="host"
                       type="url"
                       required
-                      pattern={
-                        live && local
-                          ? `(https://[^?#]+|${local.replaceAll(".", "[.]")})`
-                          : "https://[^?#]+"
-                      }
+                      pattern="https://[^?#]+"
                       defaultValue={host}
                     />
                   </Label>
                   <p>
-                    {live
-                      ? `默认地址为 ${local}。使用 HTTPS 域名时，请将对应路径反向代理到 /feeds/。更改地址不会修改已有客户端的 SUFeedURL。`
-                      : "本地演示模式。地址仅用于预览，不会部署文件或修改客户端配置。所有下载统计和趋势均为模拟数据。"}
+                    本地演示模式。地址仅用于预览，不会部署文件或修改客户端配置。所有下载统计和趋势均为模拟数据。
                   </p>
                   <Button>保存设置</Button>
                 </form>
@@ -694,10 +838,39 @@ export default function Hub({
             )}
           </motion.div>
         </main>
-        <Dialog open={!!modal} onOpenChange={(v) => !v && open("")}>
+        <Dialog
+          open={!!modal && (modal === "添加应用" || !!app(id))}
+          onOpenChange={(v) => !v && !pending && open("")}
+        >
           <DialogContent aria-describedby={undefined} className="modal">
             <DialogTitle>{modal || "操作"}</DialogTitle>
-            {modal === "添加应用" && (
+            {live && (modal === "添加应用" || modal === "发布配置") && (
+              <ConfigForm
+                create={modal === "添加应用"}
+                app={modal === "添加应用" ? undefined : current}
+                ws={ws}
+                run={run}
+                pending={pending}
+              />
+            )}
+            {modal === "删除应用" && current && (
+              <DeleteForm
+                app={current}
+                ws={{ ...ws, state: db }}
+                run={run}
+                pending={pending}
+              />
+            )}
+            {modal === "下载 Skill" && current && (
+              <SkillForm
+                app={current}
+                ws={ws}
+                run={run}
+                pending={pending}
+                pick={pick}
+              />
+            )}
+            {!live && modal === "添加应用" && (
               <form
                 onSubmit={async (e) => {
                   e.preventDefault();
@@ -716,7 +889,16 @@ export default function Hub({
                     return fail("请使用有效且唯一的名称和 Bundle ID");
                   if (
                     await update(
-                      { apps: [{ name, id: key, icon: apps.length }, ...apps] },
+                      {
+                        apps: [
+                          {
+                            name,
+                            id: key,
+                            icon: Math.max(-1, ...apps.map((a) => a.icon)) + 1,
+                          },
+                          ...apps,
+                        ],
+                      },
                       "已添加 " + name,
                     )
                   ) {
@@ -746,13 +928,16 @@ export default function Hub({
                 <Button>添加应用</Button>
               </form>
             )}
-            {modal === "应用详情" && (
+            {current && modal === "应用详情" && (
               <>
                 <div className="entry">
                   {identity(current)}
-                  <Button onClick={() => launch("发布新版本")}>
+                  <Button
+                    disabled={current.deleting}
+                    onClick={() => launch("发布新版本")}
+                  >
                     <Plus />
-                    发布新版本
+                    {live ? "下载 Skill" : "发布新版本"}
                   </Button>
                 </div>
                 <Button
@@ -762,11 +947,12 @@ export default function Hub({
                 >
                   查看 Appcast 源<ArrowRight size={16} />
                 </Button>
+                <Details app={current} launch={launch} />
                 <h3>版本历史</h3>
                 {releases(items.filter((r) => r.id === id))}
               </>
             )}
-            {modal === "Appcast 预览" && (
+            {current && modal === "Appcast 预览" && (
               <>
                 <p>{url(current)}</p>
                 <pre>{xml}</pre>
@@ -778,7 +964,7 @@ export default function Hub({
                 </div>
               </>
             )}
-            {modal === "版本详情" && (
+            {current && modal === "版本详情" && (
               <>
                 <div className="entry">
                   {identity(current)}
@@ -810,7 +996,7 @@ export default function Hub({
                 </div>
               </>
             )}
-            {modal === "撤回版本" && (
+            {current && modal === "撤回版本" && (
               <>
                 <p>
                   确认从 {current.name} 的 Appcast 移除 v{selected.v}
@@ -818,25 +1004,31 @@ export default function Hub({
                 </p>
                 <Button
                   variant="destructive"
+                  disabled={pending}
                   onClick={() =>
-                    update(
-                      {
-                        items: items.map((r) =>
-                          r === selected ? { ...r, off: true } : r,
-                        ),
-                      },
-                      "已撤回 " + current.name + " " + selected.v,
-                    )
+                    live
+                      ? run(
+                          "withdraw",
+                          { uid: current.uid, build: selected.b },
+                          "已撤回版本",
+                        )
+                      : update(
+                          {
+                            items: items.map((r) =>
+                              r === selected ? { ...r, off: true } : r,
+                            ),
+                          },
+                          "已撤回 " + current.name + " " + selected.v,
+                        )
                   }
                 >
                   确认撤回
                 </Button>
               </>
             )}
-            {modal === "发布新版本" && (
+            {!live && modal === "发布新版本" && (
               <Publish
                 db={db}
-                live={live}
                 id={id}
                 pick={pick}
                 done={(r) =>
@@ -856,13 +1048,11 @@ export default function Hub({
 }
 function Publish({
   db,
-  live,
   id,
   pick,
   done,
 }: {
   db: State;
-  live?: boolean;
   id: string;
   pick: (s: string) => void;
   done: (r: Release) => void;
@@ -1020,12 +1210,8 @@ function Publish({
           <p>
             {a.id} · {channel(draft)} · {draft.mode}
           </p>
-          <pre>{feed(a, [draft], live ? db.host : undefined)}</pre>
-          <p>
-            {live
-              ? "确认后立即更新 Appcast。请先在本地或 CI 验证安装包、公证及签名，服务端仅校验签名格式。"
-              : "仅在本地演示发布，不会校验签名或向客户端推送更新。"}
-          </p>
+          <pre>{feed(a, [draft])}</pre>
+          <p>仅在本地演示发布，不会校验签名或向客户端推送更新。</p>
           <div className="head">
             <Button variant="outline" onClick={() => set(null)}>
               返回修改

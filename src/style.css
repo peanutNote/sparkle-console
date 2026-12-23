@@ -5,6 +5,7 @@
 @import "./controls.css";
 @import "./workspace.css";
 @import "./login.css";
+@import "./downloads.css";
 .appicon {
   width: 37px;
   height: 37px;

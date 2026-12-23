@@ -1,4 +1,28 @@
-export type AppInfo = { name: string; id: string; icon: number };
+export type Certificate = {
+  hash: string;
+  name: string;
+  team: string;
+  expires: number;
+};
+export type AppInfo = {
+  uid?: string;
+  cert?: Certificate;
+  account?: string;
+  key?: string;
+  keySource?: "generate" | "pem";
+  profile?: string;
+  feed?: string;
+  channel?: string;
+  mode?: string;
+  signing?: string;
+  deleting?: boolean;
+  busy?: boolean;
+  warning?: string;
+  image?: string;
+  name: string;
+  id: string;
+  icon: number;
+};
 export type Release = {
   id: string;
   v: string;
@@ -12,6 +36,7 @@ export type Release = {
   sig: string;
   min: string;
   off?: boolean;
+  arch?: string;
 };
 export type State = {
   apps: AppInfo[];
@@ -170,4 +195,35 @@ ${items
   )
   .join("\n")}
 </channel></rss>`.replace(/\n +\n/g, "\n");
+}
+
+// 只挑选已发布且未撤回的最高 Build，公开字段逐一列出。
+export function catalog(apps: AppInfo[], items: Release[], stable: boolean) {
+  const latest = new Map<string, Release>();
+  for (const r of items) {
+    if (r.off || (stable && r.beta)) continue;
+    const prev = latest.get(r.id);
+    if (!prev || compareBuild(r.b, prev.b) > 0) latest.set(r.id, r);
+  }
+  return apps
+    .flatMap((a) => {
+      const r = latest.get(a.id);
+      if (!r || a.deleting) return [];
+      return [
+        {
+          name: a.name,
+          id: a.id,
+          v: r.v,
+          b: r.b,
+          date: r.date,
+          beta: r.beta,
+          min: r.min,
+          arch: r.arch,
+          size: r.size,
+          notes: r.notes,
+          url: "/feeds/" + a.id + "/download/" + r.b,
+        },
+      ];
+    })
+    .sort((a, b) => b.date - a.date);
 }

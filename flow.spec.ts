@@ -4,7 +4,7 @@ const credentials = {
   password: process.env.HUB_E2E_PASSWORD!,
 };
 async function login(page: Page) {
-  await page.goto("/");
+  await page.goto("/admin");
   await page.getByLabel("用户名").fill(credentials.username);
   await page.getByLabel("密码", { exact: true }).fill(credentials.password);
   await page.getByRole("button", { name: "登录", exact: true }).click();
@@ -13,6 +13,13 @@ async function login(page: Page) {
 test("未登录拦截、错误提示与退出", async ({ page }) => {
   await page.setViewportSize({ width: 1440, height: 900 });
   await page.goto("/");
+  await expect(
+    page.getByRole("heading", { name: "Mac 应用下载" }),
+  ).toBeVisible();
+  await page.getByRole("button", { name: "仅稳定版" }).click();
+  await expect(page.locator(".catalog li")).toHaveCount(6);
+  await page.screenshot({ path: "/private/tmp/sparkle-catalog.png" });
+  await page.getByRole("link", { name: "管理平台" }).click();
   await expect(page.getByLabel("用户名")).toBeVisible();
   await page.evaluate(() => document.fonts.ready);
   await page.screenshot({ path: "/private/tmp/sparkle-login.png" });
@@ -34,6 +41,10 @@ test("未登录拦截、错误提示与退出", async ({ page }) => {
   await page.keyboard.press("Escape");
   await page.locator(".profile").click();
   await page.getByText("退出登录").click();
+  await expect(
+    page.getByRole("heading", { name: "Mac 应用下载" }),
+  ).toBeVisible();
+  await page.getByRole("link", { name: "管理平台" }).click();
   await expect(page.getByLabel("用户名")).toBeVisible();
   expect((await page.request.get("/api/workspace")).status()).toBe(401);
 });
