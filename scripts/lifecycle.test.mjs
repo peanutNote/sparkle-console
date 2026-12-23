@@ -408,3 +408,57 @@ test("旧应用已有公证凭据名也默认关闭，无需改写原记录", ()
     db.close();
   }
 });
+
+test("新版缺图时后台和下载页复用同一应用的历史图标，稳定版不取 Beta 图标", () => {
+  const folder = mkdtempSync(join(tmpdir(), "hub-icons-"));
+  const hub = createHub({
+    folder,
+    origin: "http://127.0.0.1:5195",
+    mac: { tools: true },
+  });
+  const db = new DatabaseSync(join(folder, "hub.sqlite"));
+  const app = {
+    uid: "example",
+    id: "org.test.icons",
+    name: "Example",
+    icon: 0,
+  };
+  try {
+    db.prepare("INSERT INTO apps VALUES(?,?,?)").run(
+      app.uid,
+      app.id,
+      JSON.stringify(app),
+    );
+    const add = (b, image, beta = false) => {
+      const job = {
+        uid: app.uid,
+        id: String(b),
+        status: "已发布",
+        release: { id: app.id, b, date: b, beta },
+      };
+      db.prepare("INSERT INTO jobs VALUES(?,?,?)").run(
+        job.id,
+        app.uid,
+        JSON.stringify(job),
+      );
+      const dir = join(folder, "artifacts", app.uid, job.id);
+      mkdirSync(dir, { recursive: true });
+      writeFileSync(join(dir, "release.zip"), "test");
+      if (image) writeFileSync(join(dir, "icon.png"), image);
+    };
+    add(1, "old");
+    add(2);
+    const previous =
+      "data:image/png;base64," + Buffer.from("old").toString("base64");
+    assert.equal(hub.snapshot().state.apps[0].image, previous);
+    assert.equal(hub.downloads(false)[0].image, previous);
+    add(3, "beta", true);
+    assert.equal(hub.downloads(true)[0].image, previous);
+    assert.equal(
+      hub.downloads(false)[0].image,
+      "data:image/png;base64," + Buffer.from("beta").toString("base64"),
+    );
+  } finally {
+    db.close();
+  }
+});

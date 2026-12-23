@@ -19,7 +19,7 @@ import {
 } from "./components/ui/dialog";
 import { message, request } from "./session";
 import type { catalog } from "./data";
-import { Box } from "lucide-react";
+import { AppIcon } from "./app-icon";
 
 type Item = ReturnType<typeof catalog>[number] & { image?: string };
 function architecture(value?: string) {
@@ -53,13 +53,7 @@ function DownloadRow({
   return (
     <li>
       <div className="product">
-        {a.image ? (
-          <img alt="" width="52" height="52" src={a.image} />
-        ) : (
-          <span className={"appicon c" + (index % 8)}>
-            <Box size={28} />
-          </span>
-        )}
+        <AppIcon app={a} size={52} index={index} />
         <div className="min-w-0">
           <h2>{a.name}</h2>
           <div>

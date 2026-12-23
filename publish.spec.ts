@@ -109,6 +109,16 @@ test("空工作区发布、读取更新源、计数与撤回", async ({ page, re
   ).toBeVisible();
   const list = await (await request.get(origin + "/api/downloads")).json();
   expect(list.items).toHaveLength(1);
+  const icon = list.items[0].image;
+  expect(icon).toMatch(/^data:image\/png;base64,/);
+  const checkIcon = async (selector: string) => {
+    const image = page.locator(selector + " img").first();
+    await expect(image).toHaveAttribute("src", icon);
+    await expect
+      .poll(() => image.evaluate((el: HTMLImageElement) => el.naturalWidth))
+      .toBeGreaterThan(0);
+  };
+  await checkIcon(".catalog .product");
   expect(JSON.stringify(list)).not.toContain(uid);
   expect(JSON.stringify(list)).not.toContain(cert.hash);
   await page.getByRole("button", { name: /更新说明/ }).click();
@@ -134,7 +144,18 @@ test("空工作区发布、读取更新源、计数与撤回", async ({ page, re
   expect((await request.get(origin + "/.hub/hub.sqlite")).status()).toBe(404);
   await page.reload();
   await expect(page.locator(".metrics strong").last()).toHaveText("2");
+  await checkIcon(".recent .releases");
+  await click("应用管理");
+  await checkIcon("tbody .identity");
+  await page.locator("tbody .identity").first().click();
+  await checkIcon('[role="dialog"] .identity');
+  await checkIcon('[role="dialog"] .releases');
+  await page.keyboard.press("Escape");
+  await click("版本管理");
+  await checkIcon(".releases");
+  await click("总览");
   await page.locator(".recent .releases button").click();
+  await checkIcon('[role="dialog"] .identity');
   await expect(page.getByRole("dialog")).toContainText("Apple 公证 · 已跳过");
   await click("撤回版本");
   await click("确认撤回");

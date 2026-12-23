@@ -86,6 +86,15 @@ export function createHub({ origin, folder = resolve(".hub"), mac = native }) {
       Date.now(),
     );
   }
+  // 任务按新到旧排列，仅在同一应用已发布的版本中查找图标。
+  function appImage(uid, tasks) {
+    for (const task of tasks) {
+      if (task.uid !== uid || !task.release) continue;
+      const file = join(dir({ uid }, task), "icon.png");
+      if (existsSync(file) && statSync(file).size)
+        return "data:image/png;base64," + readFileSync(file).toString("base64");
+    }
+  }
   function snapshot() {
     expire();
     const list = apps(),
@@ -108,16 +117,7 @@ export function createHub({ origin, folder = resolve(".hub"), mac = native }) {
     }
     for (const a of list) {
       a.busy = busy.has(a.uid);
-      const icon = tasks.find(
-        (j) =>
-          j.uid === a.uid &&
-          j.release &&
-          existsSync(join(dir(a, j), "icon.png")),
-      );
-      if (icon && !a.deleting)
-        a.image =
-          "data:image/png;base64," +
-          readFileSync(join(dir(a, icon), "icon.png")).toString("base64");
+      if (!a.deleting) a.image = appImage(a.uid, tasks);
     }
     return {
       live: true,
@@ -611,7 +611,9 @@ export function createHub({ origin, folder = resolve(".hub"), mac = native }) {
       .pipe(res);
   }
   function downloads(stable) {
-    const published = jobs().filter((j) => j.release && !j.release.off);
+    const published = jobs().filter(
+      (j) => j.release && !j.release.off && (!stable || !j.release.beta),
+    );
     const byVersion = new Map(
       published.map((j) => [j.release.id + "/" + j.release.b, j]),
     );
@@ -619,10 +621,7 @@ export function createHub({ origin, folder = resolve(".hub"), mac = native }) {
       const task = byVersion.get(item.id + "/" + item.b);
       const folder = dir({ uid: task.uid }, task);
       if (!existsSync(join(folder, "release.zip"))) return [];
-      const icon = join(folder, "icon.png");
-      const image = existsSync(icon)
-        ? "data:image/png;base64," + readFileSync(icon).toString("base64")
-        : undefined;
+      const image = appImage(task.uid, published);
       return [{ ...item, image }];
     });
   }

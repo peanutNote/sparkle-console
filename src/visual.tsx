@@ -1,26 +1,6 @@
 import { useState } from "react";
-import {
-  Layers,
-  Send,
-  Aperture,
-  AudioLines,
-  Sun,
-  Terminal,
-  Cloud,
-  Timer,
-  Box,
-} from "lucide-react";
 import { motion } from "motion/react";
 import { fmt, series } from "./data";
-export function Icon({ i }: { i: number }) {
-  const I =
-    [Layers, Send, Aperture, AudioLines, Sun, Terminal, Cloud, Timer][i] || Box;
-  return (
-    <span className={"appicon c" + i}>
-      <I size={22} strokeWidth={2.3} />
-    </span>
-  );
-}
 function smooth(values: number[], w: number, h: number, max: number) {
   const d = w / (values.length - 1),
     y = (i: number) => h - (values[i] * h) / max;

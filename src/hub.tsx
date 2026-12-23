@@ -63,7 +63,8 @@ import {
   ChevronsUpDown,
 } from "lucide-react";
 import { Button } from "./components/ui/button";
-import { Chart, Icon, Line, Select } from "./visual";
+import { AppIcon } from "./app-icon";
+import { Chart, Line, Select } from "./visual";
 import {
   type State,
   type Release,
@@ -356,11 +357,7 @@ export default function Hub({
         className="identity"
         onClick={() => launch("应用详情", a.id)}
       >
-        {a.image ? (
-          <img width="36" alt="" src={a.image} />
-        ) : (
-          <Icon i={a.icon} />
-        )}
+        <AppIcon app={a} />
         <span>
           <strong>{a.name}</strong>
           <small>
@@ -381,7 +378,7 @@ export default function Hub({
             key={r.id + r.b}
             onClick={() => launch("版本详情", r.id, r)}
           >
-            <Icon i={app(r.id).icon} />
+            <AppIcon app={app(r.id)} />
             <span>
               <strong>{app(r.id).name}</strong>
               <small>v{r.v}</small>

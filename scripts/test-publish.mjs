@@ -1,4 +1,9 @@
-import { mkdtempSync, readFileSync, copyFileSync } from "node:fs";
+import {
+  mkdtempSync,
+  readFileSync,
+  copyFileSync,
+  writeFileSync,
+} from "node:fs";
 import { generateKeyPairSync, sign } from "node:crypto";
 import { join } from "node:path";
 import { tmpdir } from "node:os";
@@ -38,6 +43,14 @@ const mac = {
   },
   proof,
   inspect(dir) {
+    // 使用有效 PNG 验证从发布产物到浏览器的图标显示。
+    writeFileSync(
+      join(dir, "icon.png"),
+      Buffer.from(
+        "iVBORw0KGgoAAAANSUhEUgAAAAEAAAABCAQAAAC1HAwCAAAAC0lEQVR42mNk+A8AAQUBAScY42YAAAAASUVORK5CYII=",
+        "base64",
+      ),
+    );
     return {
       path: join(dir, "input.zip"),
       meta: {
